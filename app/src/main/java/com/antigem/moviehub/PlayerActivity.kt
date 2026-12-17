@@ -31,7 +31,7 @@ class PlayerActivity : AppCompatActivity() {
         val view = PlayerView(this).apply {
             layoutParams = android.widget.FrameLayout.LayoutParams(-1, -1)
             useController = true
-            setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_READY)
+            setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
         }
         setContentView(view)
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or
