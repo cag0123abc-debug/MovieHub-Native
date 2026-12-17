@@ -33,6 +33,17 @@ class MainActivity : AppCompatActivity() {
     private val pickDocs = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) importUris(uris)
     }
+    private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { treeUri ->
+        if (treeUri != null) {
+            try {
+                contentResolver.takePersistableUriPermission(treeUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            } catch (e: Exception) { }
+            val videos = MovieStorage.collectTreeVideos(this, treeUri)
+            if (videos.isEmpty()) Toast.makeText(this, "No videos found in that folder", Toast.LENGTH_LONG).show()
+            else importUris(videos)
+        }
+    }
     private val createBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) exportMetadata(uri)
     }
@@ -66,6 +77,13 @@ class MainActivity : AppCompatActivity() {
             refresh()
         }
         findViewById<Button>(R.id.storageBtn).setOnClickListener { showStorage() }
+        findViewById<Button>(R.id.folderBtn).setOnClickListener { pickFolder.launch(null) }
+        val compressCheck = findViewById<android.widget.CheckBox>(R.id.compressCheck)
+        val prefs = getSharedPreferences("moviehub", MODE_PRIVATE)
+        compressCheck.isChecked = prefs.getBoolean("compress", false)
+        compressCheck.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean("compress", isChecked).apply()
+        }
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) { query = s?.toString()?.trim()?.lowercase() ?: ""; refresh() }
@@ -96,6 +114,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun importUris(uris: List<Uri>) {
+        uris.forEach { u ->
+            try {
+                contentResolver.takePersistableUriPermission(u,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            } catch (e: Exception) { }
+        }
+        val compress = getSharedPreferences("moviehub", MODE_PRIVATE).getBoolean("compress", false)
         val dialogView = layoutInflater.inflate(R.layout.dialog_progress, null)
         val status = dialogView.findViewById<TextView>(R.id.status)
         val bar = dialogView.findViewById<ProgressBar>(R.id.bar)
@@ -107,7 +132,7 @@ class MainActivity : AppCompatActivity() {
             uris.forEachIndexed { idx, uri ->
                 runOnUiThread { status.text = "Importing ${idx + 1}/${uris.size}…" }
                 try {
-                    val res = MovieStorage.importUri(this, uri) { pct ->
+                    val res = MovieStorage.importUri(this, uri, compress) { pct ->
                         runOnUiThread { if (pct >= 0) bar.progress = pct }
                     }
                     if (res.duplicate || db.byHash(res.hash) != null) { dup++ }

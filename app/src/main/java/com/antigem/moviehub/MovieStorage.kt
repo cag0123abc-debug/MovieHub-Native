@@ -7,9 +7,18 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.Transformer
 import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
+import java.util.concurrent.CountDownLatch
 
 object MovieStorage {
     fun moviesDir(ctx: Context): File = File(ctx.filesDir, "movies").apply { mkdirs() }
@@ -45,12 +54,53 @@ object MovieStorage {
         return name to size
     }
 
-    /** Copy -> verify (size + SHA-256 while copying) -> rename into movies/. Delete original only after success. Throws on failure. */
-    fun importUri(ctx: Context, uri: Uri, onProgress: (Int) -> Unit): ImportResult {
+    /** Recursively collect video document URIs under a SAF tree grant. Tree grants allow reliable delete of originals. */
+    fun collectTreeVideos(ctx: Context, treeUri: Uri): List<Uri> {
+        val out = mutableListOf<Uri>()
+        val videoExts = setOf("mp4", "mkv", "webm", "avi", "mov", "m4v", "3gp", "ts", "mpeg", "mpg")
+        fun walk(dirId: String) {
+            val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, dirId)
+            try {
+                ctx.contentResolver.query(childrenUri,
+                    arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                            DocumentsContract.Document.COLUMN_MIME_TYPE),
+                    null, null, null)?.use { c ->
+                    while (c.moveToNext()) {
+                        val id = c.getString(0) ?: continue
+                        val name = c.getString(1) ?: ""
+                        val mime = c.getString(2) ?: ""
+                        val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, id)
+                        when {
+                            mime == DocumentsContract.Document.MIME_TYPE_DIR -> walk(id)
+                            mime.startsWith("video/") ||
+                                name.substringAfterLast('.', "").lowercase() in videoExts -> out.add(docUri)
+                        }
+                    }
+                }
+            } catch (e: Exception) { }
+        }
+        walk(DocumentsContract.getTreeDocumentId(treeUri))
+        return out
+    }
+
+    private fun sha256(file: File): String {
+        val d = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(256 * 1024)
+            while (true) { val n = input.read(buf); if (n <= 0) break; d.update(buf, 0, n) }
+        }
+        return d.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /**
+     * Copy -> verify size -> (optional) transcode smaller -> hash -> move into movies/
+     * -> delete original with verification. Throws on copy failure; compression failure falls back to the copy.
+     */
+    fun importUri(ctx: Context, uri: Uri, compress: Boolean, onProgress: (Int) -> Unit): ImportResult {
         val (disp, expected) = displayName(ctx, uri)
         val ext = disp.substringAfterLast('.', "mp4").lowercase().filter { it.isLetterOrDigit() }.take(5).ifEmpty { "mp4" }
         val part = File(tmpDir(ctx), "import_${System.currentTimeMillis()}.part")
-        val digest = MessageDigest.getInstance("SHA-256")
         var copied = 0L
         ctx.contentResolver.openInputStream(uri)?.use { input ->
             FileOutputStream(part).use { out ->
@@ -58,26 +108,88 @@ object MovieStorage {
                 while (true) {
                     val n = input.read(buf)
                     if (n <= 0) break
-                    out.write(buf, 0, n); digest.update(buf, 0, n); copied += n
-                    if (expected > 0) onProgress(((copied * 100) / expected).toInt().coerceIn(0, 100)) else onProgress(-1)
+                    out.write(buf, 0, n); copied += n
+                    if (expected > 0) onProgress((((copied * 100) / expected) / 2).toInt().coerceIn(0, 50)) else onProgress(-1)
                 }
                 out.flush()
             }
         } ?: throw IllegalStateException("Could not open selected file")
         if (expected > 0 && part.length() != expected) {
-            part.delete(); throw IllegalStateException("Copy incomplete (${humanSize(part.length())} of ${humanSize(expected)})")
+            val got = part.length(); part.delete()
+            throw IllegalStateException("Copy incomplete (${humanSize(got)} of ${humanSize(expected)})")
         }
-        val hash = digest.digest().joinToString("") { "%02x".format(it) }
-        val dest = File(moviesDir(ctx), "$hash.$ext")
-        if (dest.exists()) { part.delete(); return ImportResult(dest, hash, null, dest.length(), disp, false, true) }
-        if (!part.renameTo(dest)) { part.copyTo(dest, overwrite = true); part.delete() }
+
+        var working = part
+        var workingExt = ext
+        if (compress) {
+            val outTmp = File(tmpDir(ctx), "compressed_${System.currentTimeMillis()}.mp4")
+            val ok = try { transcodeSmaller(ctx, part, outTmp, onProgress) } catch (e: Exception) { false }
+            if (ok && outTmp.length() in 1 until part.length()) {
+                part.delete(); working = outTmp; workingExt = "mp4"
+            } else {
+                outTmp.delete() // fall back to full-quality copy; never larger
+            }
+        }
+
+        val hash = sha256(working)
+        val dest = File(moviesDir(ctx), "$hash.$workingExt")
+        if (dest.exists()) {
+            working.delete()
+            return ImportResult(dest, hash, null, dest.length(), disp, false, true)
+        }
+        if (!working.renameTo(dest)) { working.copyTo(dest, overwrite = true); working.delete() }
         val poster = extractPoster(ctx, dest, hash)
-        val deleted = tryDeleteOriginal(ctx, uri)
+        val deleted = tryDeleteAndVerifyOriginal(ctx, uri)
         return ImportResult(dest, hash, poster, dest.length(), disp, deleted, false)
     }
 
-    private fun tryDeleteOriginal(ctx: Context, uri: Uri): Boolean =
-        try { DocumentsContract.deleteDocument(ctx.contentResolver, uri) } catch (e: Exception) { false }
+    /** Try every deletion route, then verify the source is really gone. */
+    fun tryDeleteAndVerifyOriginal(ctx: Context, uri: Uri): Boolean {
+        var deleted = false
+        try { deleted = DocumentsContract.deleteDocument(ctx.contentResolver, uri) } catch (e: Exception) { }
+        if (!deleted) {
+            try { deleted = ctx.contentResolver.delete(uri, null, null) > 0 } catch (e: Exception) { }
+        }
+        if (!deleted) return false
+        // Verify: a deleted document no longer resolves.
+        return try {
+            ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { !it.moveToFirst() } ?: true
+        } catch (e: Exception) { true }
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun transcodeSmaller(ctx: Context, src: File, dest: File, onProgress: (Int) -> Unit): Boolean {
+        val latch = CountDownLatch(1)
+        @Volatile var success = false
+        val transformer = Transformer.Builder(ctx)
+            .setVideoMimeType(MimeTypes.VIDEO_H264)
+            .setAudioMimeType(MimeTypes.AUDIO_AAC)
+            .addListener(object : Transformer.Listener {
+                override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                    success = true; latch.countDown()
+                }
+                override fun onError(composition: Composition, exportResult: ExportResult, exception: ExportException) {
+                    success = false; latch.countDown()
+                }
+            })
+            .build()
+        val poll = Thread {
+            val holder = Transformer.ProgressHolder()
+            while (latch.count > 0) {
+                try {
+                    if (transformer.getProgress(holder) == Transformer.PROGRESS_STATE_AVAILABLE) {
+                        onProgress(50 + holder.progress / 2)
+                    }
+                } catch (e: Exception) { }
+                try { Thread.sleep(300) } catch (e: InterruptedException) { break }
+            }
+        }
+        poll.isDaemon = true; poll.start()
+        transformer.start(EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(src))).build(), dest.absolutePath)
+        latch.await()
+        try { poll.join(2000) } catch (e: Exception) { }
+        return success && dest.exists() && dest.length() > 0
+    }
 
     fun extractPoster(ctx: Context, video: File, hash: String): String? {
         return try {
