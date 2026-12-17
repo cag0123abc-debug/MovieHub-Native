@@ -32,12 +32,12 @@ class CleanupAdapter(
         VH(LayoutInflater.from(parent.context).inflate(R.layout.item_cleanup, parent, false))
     override fun getItemCount() = items.size
     override fun onBindViewHolder(h: VH, pos: Int) {
-        val it = items[pos]
-        h.title.text = it.title
-        h.sub.text = it.sub
-        h.btn.text = it.action
-        h.btn.setOnClickListener { onAction(it) }
-        h.itemView.setOnClickListener { if (it.kind != "missing") onOpen(it.movie) }
+        val item = items[pos]
+        h.title.text = item.title
+        h.sub.text = item.sub
+        h.btn.text = item.action
+        h.btn.setOnClickListener { onAction(item) }
+        h.itemView.setOnClickListener { if (item.kind != "missing") onOpen(item.movie) }
     }
 }
 
