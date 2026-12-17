@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="12dp">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="🎬 MovieHub" android:textSize="26sp" android:textStyle="bold"/>
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Your movies, stored in the app. Offline, always." android:textSize="13sp" android:textColor="#666"/>
+    <EditText android:id="@+id/searchInput" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:hint="🔍 Search title, genre or year…" android:singleLine="true"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
+        <Button android:id="@+id/importBtn" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="+ Import / Move movie"/>
+        <Button android:id="@+id/watchlistBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="☆ Watchlist"/>
+        <Button android:id="@+id/storageBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Storage"/>
+    </LinearLayout>
+    <TextView android:id="@+id/continueLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="▶ Continue Watching" android:textStyle="bold" android:textSize="17sp"/>
+    <androidx.recyclerview.widget.RecyclerView android:id="@+id/continueRv" android:layout_width="match_parent" android:layout_height="150dp" android:layout_marginTop="4dp"/>
+    <TextView android:id="@+id/libraryLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="Library" android:textStyle="bold" android:textSize="17sp"/>
+    <androidx.recyclerview.widget.RecyclerView android:id="@+id/libraryRv" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="4dp"/>
+    <TextView android:id="@+id/emptyText" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:padding="24dp" android:text="No movies yet.\nTap + Import to move a movie into MovieHub." android:textSize="15sp"/>
+</LinearLayout>

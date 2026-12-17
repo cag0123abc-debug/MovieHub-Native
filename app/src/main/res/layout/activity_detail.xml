@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
+    <ImageView android:id="@+id/poster" android:layout_width="match_parent" android:layout_height="260dp" android:scaleType="centerCrop" android:background="#222"/>
+    <TextView android:id="@+id/sizeText" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#777"/>
+    <EditText android:id="@+id/titleInput" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:hint="Title *" android:singleLine="true"/>
+    <EditText android:id="@+id/yearInput" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Release year (e.g. 2024)" android:inputType="number" android:singleLine="true"/>
+    <EditText android:id="@+id/genreInput" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Genre (e.g. Action)" android:singleLine="true"/>
+    <EditText android:id="@+id/synopsisInput" android:layout_width="match_parent" android:layout_height="wrap_content" android:minLines="3" android:gravity="top" android:hint="Description / synopsis" android:inputType="textMultiLine"/>
+    <CheckBox android:id="@+id/watchlistCheck" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="☆ Watchlist"/>
+    <Button android:id="@+id/playBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="▶ Play movie" android:layout_marginTop="8dp"/>
+    <Button android:id="@+id/saveBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Save changes"/>
+    <Button android:id="@+id/deleteBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Delete movie (frees space)" android:textColor="#B00020"/>
+</LinearLayout>
+</ScrollView>

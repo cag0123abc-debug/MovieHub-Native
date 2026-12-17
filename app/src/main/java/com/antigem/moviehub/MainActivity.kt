@@ -1,0 +1,165 @@
+package com.antigem.moviehub
+
+import android.app.AlertDialog
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.View
+import android.widget.Button
+import android.widget.EditText
+import android.widget.ProgressBar
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+class MainActivity : AppCompatActivity() {
+    private lateinit var db: MovieDb
+    private lateinit var continueAdapter: MovieAdapter
+    private lateinit var libraryAdapter: MovieAdapter
+    private lateinit var continueRv: RecyclerView
+    private lateinit var emptyText: TextView
+    private var watchlistOnly = false
+    private var query = ""
+
+    private val pickDocs = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) importUris(uris)
+    }
+    private val createBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) exportMetadata(uri)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+        db = MovieDb(this)
+        // Clean interrupted-import leftovers
+        MovieStorage.tmpDir(this).listFiles()?.forEach { it.delete() }
+
+        continueRv = findViewById(R.id.continueRv)
+        val libraryRv: RecyclerView = findViewById(R.id.libraryRv)
+        emptyText = findViewById(R.id.emptyText)
+        val search: EditText = findViewById(R.id.searchInput)
+
+        continueAdapter = MovieAdapter(R.layout.item_continue, emptyList()) { openDetail(it) }
+        libraryAdapter = MovieAdapter(R.layout.item_movie, emptyList()) { openDetail(it) }
+        continueRv.adapter = continueAdapter
+        continueRv.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        libraryRv.adapter = libraryAdapter
+        libraryRv.layoutManager = GridLayoutManager(this, 3)
+
+        findViewById<Button>(R.id.importBtn).setOnClickListener {
+            pickDocs.launch(arrayOf("video/*"))
+        }
+        val wlBtn = findViewById<Button>(R.id.watchlistBtn)
+        wlBtn.setOnClickListener {
+            watchlistOnly = !watchlistOnly
+            wlBtn.text = if (watchlistOnly) "★ Watchlist" else "☆ Watchlist"
+            refresh()
+        }
+        findViewById<Button>(R.id.storageBtn).setOnClickListener { showStorage() }
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) { query = s?.toString()?.trim()?.lowercase() ?: ""; refresh() }
+            override fun afterTextChanged(s: Editable?) {}
+        })
+    }
+
+    override fun onResume() { super.onResume(); refresh() }
+
+    private fun openDetail(m: Movie) {
+        startActivity(Intent(this, DetailActivity::class.java).putExtra("id", m.id))
+    }
+
+    private fun refresh() {
+        val all = db.all()
+        val filtered = all.filter { m ->
+            val matchesQ = query.isEmpty() || m.title.lowercase().contains(query) ||
+                m.genre.lowercase().contains(query) || m.year.contains(query)
+            matchesQ && (!watchlistOnly || m.watchlist == 1)
+        }
+        libraryAdapter.submit(filtered)
+        val cont = all.filter { it.posMs > 5000 && (it.durationMs == 0L || it.posMs < it.durationMs * 0.97) }
+            .sortedByDescending { it.updatedAt }
+        continueAdapter.submit(cont)
+        continueRv.visibility = if (cont.isEmpty()) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.continueLabel).visibility = continueRv.visibility
+        emptyText.visibility = if (all.isEmpty()) View.VISIBLE else View.GONE
+    }
+
+    private fun importUris(uris: List<Uri>) {
+        val dialogView = layoutInflater.inflate(R.layout.dialog_progress, null)
+        val status = dialogView.findViewById<TextView>(R.id.status)
+        val bar = dialogView.findViewById<ProgressBar>(R.id.bar)
+        val dialog = AlertDialog.Builder(this).setTitle("Moving into MovieHub").setView(dialogView)
+            .setCancelable(false).create()
+        dialog.show()
+        var ok = 0; var dup = 0; var failed = 0; var keptOriginals = 0
+        Thread {
+            uris.forEachIndexed { idx, uri ->
+                runOnUiThread { status.text = "Importing ${idx + 1}/${uris.size}…" }
+                try {
+                    val res = MovieStorage.importUri(this, uri) { pct ->
+                        runOnUiThread { if (pct >= 0) bar.progress = pct }
+                    }
+                    if (res.duplicate || db.byHash(res.hash) != null) { dup++ }
+                    else {
+                        val (title, year) = MovieStorage.guessTitle(res.displayName)
+                        val poster = res.postedPath ?: MovieStorage.extractPoster(this, res.file, res.hash)
+                        db.insert(Movie(title = title, year = year, posterPath = poster,
+                            filePath = res.file.absolutePath, sizeBytes = res.size, hash = res.hash))
+                        ok++; if (!res.originalDeleted) keptOriginals++
+                    }
+                } catch (e: Exception) {
+                    failed++
+                    runOnUiThread { status.text = "Error: ${e.message}" }
+                }
+            }
+            runOnUiThread {
+                dialog.dismiss(); refresh()
+                val msg = buildString {
+                    append("Imported: $ok")
+                    if (dup > 0) append("\nAlready in library: $dup")
+                    if (failed > 0) append("\nFailed: $failed")
+                    if (keptOriginals > 0) append("\nNote: $keptOriginals original file(s) could not be deleted by Android and were kept (extra space used).")
+                }
+                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+            }
+        }.start()
+    }
+
+    private fun showStorage() {
+        val total = MovieStorage.totalBytes(this)
+        val count = db.all().size
+        val free = MovieStorage.freeBytes(this)
+        val msg = "Movies in MovieHub: $count\nSpace used: ${MovieStorage.humanSize(total)}" +
+            (if (free >= 0) "\nFree space on device: ${MovieStorage.humanSize(free)}" else "")
+        AlertDialog.Builder(this).setTitle("Storage")
+            .setMessage(msg + "\n\nTip: open a movie to delete it and reclaim space.")
+            .setPositiveButton("Export library backup (JSON)") { _, _ -> createBackup.launch("moviehub-backup.json") }
+            .setNegativeButton("Close", null).show()
+    }
+
+    private fun exportMetadata(uri: Uri) {
+        try {
+            val arr = JSONArray()
+            db.all().forEach { m ->
+                arr.put(JSONObject().apply {
+                    put("title", m.title); put("synopsis", m.synopsis); put("genre", m.genre); put("year", m.year)
+                    put("hash", m.hash); put("sizeBytes", m.sizeBytes); put("posMs", m.posMs); put("durationMs", m.durationMs)
+                    put("watchlist", m.watchlist)
+                })
+            }
+            contentResolver.openOutputStream(uri)?.use { it.write(arr.toString(2).toByteArray()) }
+            Toast.makeText(this, "Backup exported", Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) { Toast.makeText(this, "Export failed: ${e.message}", Toast.LENGTH_LONG).show() }
+    }
+}
