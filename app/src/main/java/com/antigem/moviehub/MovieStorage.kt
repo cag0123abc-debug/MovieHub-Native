@@ -14,6 +14,7 @@ import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import java.io.File
 import java.io.FileOutputStream
@@ -160,21 +161,21 @@ object MovieStorage {
     @OptIn(UnstableApi::class)
     private fun transcodeSmaller(ctx: Context, src: File, dest: File, onProgress: (Int) -> Unit): Boolean {
         val latch = CountDownLatch(1)
-        @Volatile var success = false
+        val success = java.util.concurrent.atomic.AtomicBoolean(false)
         val transformer = Transformer.Builder(ctx)
             .setVideoMimeType(MimeTypes.VIDEO_H264)
             .setAudioMimeType(MimeTypes.AUDIO_AAC)
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
-                    success = true; latch.countDown()
+                    success.set(true); latch.countDown()
                 }
                 override fun onError(composition: Composition, exportResult: ExportResult, exception: ExportException) {
-                    success = false; latch.countDown()
+                    success.set(false); latch.countDown()
                 }
             })
             .build()
         val poll = Thread {
-            val holder = Transformer.ProgressHolder()
+            val holder = ProgressHolder()
             while (latch.count > 0) {
                 try {
                     if (transformer.getProgress(holder) == Transformer.PROGRESS_STATE_AVAILABLE) {
@@ -188,7 +189,7 @@ object MovieStorage {
         transformer.start(EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(src))).build(), dest.absolutePath)
         latch.await()
         try { poll.join(2000) } catch (e: Exception) { }
-        return success && dest.exists() && dest.length() > 0
+        return success.get() && dest.exists() && dest.length() > 0
     }
 
     fun extractPoster(ctx: Context, video: File, hash: String): String? {
