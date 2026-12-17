@@ -9,6 +9,10 @@
         <Button android:id="@+id/folderBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Import folder"/>
         <Button android:id="@+id/storageBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Storage"/>
     </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Sort:" android:textStyle="bold"/>
+        <Spinner android:id="@+id/sortSpinner" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+    </LinearLayout>
     <CheckBox android:id="@+id/compressCheck" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Compress on import (smaller files, slower, some quality loss)"/>
     <TextView android:id="@+id/continueLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="▶ Continue Watching" android:textStyle="bold" android:textSize="17sp"/>
     <androidx.recyclerview.widget.RecyclerView android:id="@+id/continueRv" android:layout_width="match_parent" android:layout_height="150dp" android:layout_marginTop="4dp"/>

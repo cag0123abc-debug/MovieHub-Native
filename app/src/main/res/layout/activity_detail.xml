@@ -9,6 +9,10 @@
     <EditText android:id="@+id/synopsisInput" android:layout_width="match_parent" android:layout_height="wrap_content" android:minLines="3" android:gravity="top" android:hint="Description / synopsis" android:inputType="textMultiLine"/>
     <CheckBox android:id="@+id/watchlistCheck" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="☆ Watchlist"/>
     <Button android:id="@+id/playBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="▶ Play movie" android:layout_marginTop="8dp"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+        <Button android:id="@+id/finishedBtn" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="✓ Mark finished"/>
+        <Button android:id="@+id/resetBtn" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="↺ Reset progress"/>
+    </LinearLayout>
     <Button android:id="@+id/saveBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Save changes"/>
     <Button android:id="@+id/deleteBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Delete movie (frees space)" android:textColor="#B00020"/>
 </LinearLayout>

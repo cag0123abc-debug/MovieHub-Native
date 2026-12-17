@@ -39,12 +39,26 @@ class DetailActivity : AppCompatActivity() {
             saveFields(quiet = true)
             startActivity(Intent(this, PlayerActivity::class.java).putExtra("id", m.id))
         }
+        findViewById<Button>(R.id.finishedBtn).setOnClickListener {
+            val dur = if (m.durationMs > 0) m.durationMs else 1L
+            db.updateProgress(m.id, dur, dur)
+            Toast.makeText(this, "Marked finished — removed from Continue Watching", Toast.LENGTH_SHORT).show()
+            finish()
+        }
+        findViewById<Button>(R.id.resetBtn).setOnClickListener {
+            db.updateProgress(m.id, 0, m.durationMs)
+            Toast.makeText(this, "Progress reset — will play from the beginning", Toast.LENGTH_SHORT).show()
+            finish()
+        }
         findViewById<Button>(R.id.saveBtn).setOnClickListener { saveFields(); Toast.makeText(this, "Saved", Toast.LENGTH_SHORT).show(); finish() }
         findViewById<Button>(R.id.deleteBtn).setOnClickListener {
             AlertDialog.Builder(this).setTitle("Delete movie?")
                 .setMessage("This permanently deletes '${m.title}' from MovieHub and frees ${MovieStorage.humanSize(m.sizeBytes)}.")
                 .setPositiveButton("Delete") { _, _ ->
                     try { File(m.filePath).delete() } catch (e: Exception) {}
+                    if (m.originalDeleted == 0 && !m.sourceUri.isNullOrEmpty()) {
+                        try { MovieStorage.tryDeleteAndVerifyOriginal(this, android.net.Uri.parse(m.sourceUri)) } catch (e: Exception) { }
+                    }
                     try { m.posterPath?.let { File(it).delete() } } catch (e: Exception) {}
                     db.delete(m.id); finish()
                 }

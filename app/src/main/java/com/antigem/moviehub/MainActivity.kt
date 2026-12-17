@@ -29,6 +29,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var emptyText: TextView
     private var watchlistOnly = false
     private var query = ""
+    private var sortIndex = 0
 
     private val pickDocs = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) importUris(uris)
@@ -84,6 +85,23 @@ class MainActivity : AppCompatActivity() {
         compressCheck.setOnCheckedChangeListener { _, isChecked ->
             prefs.edit().putBoolean("compress", isChecked).apply()
         }
+        val sortSpinner = findViewById<android.widget.Spinner>(R.id.sortSpinner)
+        val sortOptions = arrayOf("Newest first", "Title A-Z", "Largest first", "Last watched")
+        sortSpinner.adapter = android.widget.ArrayAdapter(this,
+            android.R.layout.simple_spinner_item, sortOptions).apply {
+            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+        sortIndex = prefs.getInt("sort", 0)
+        sortSpinner.setSelection(sortIndex)
+        sortSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: android.widget.AdapterView<*>?, v: android.view.View?, pos: Int, id: Long) {
+                sortIndex = pos
+                getSharedPreferences("moviehub", MODE_PRIVATE).edit().putInt("sort", pos).apply()
+                refresh()
+            }
+            override fun onNothingSelected(p: android.widget.AdapterView<*>?) {}
+        }
+        handleShareIntent(intent)
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) { query = s?.toString()?.trim()?.lowercase() ?: ""; refresh() }
@@ -104,7 +122,13 @@ class MainActivity : AppCompatActivity() {
                 m.genre.lowercase().contains(query) || m.year.contains(query)
             matchesQ && (!watchlistOnly || m.watchlist == 1)
         }
-        libraryAdapter.submit(filtered)
+        val sorted = when (sortIndex) {
+            1 -> filtered.sortedBy { it.title.lowercase() }
+            2 -> filtered.sortedByDescending { it.sizeBytes }
+            3 -> filtered.sortedByDescending { it.updatedAt }
+            else -> filtered
+        }
+        libraryAdapter.submit(sorted)
         val cont = all.filter { it.posMs > 5000 && (it.durationMs == 0L || it.posMs < it.durationMs * 0.97) }
             .sortedByDescending { it.updatedAt }
         continueAdapter.submit(cont)
@@ -140,7 +164,8 @@ class MainActivity : AppCompatActivity() {
                         val (title, year) = MovieStorage.guessTitle(res.displayName)
                         val poster = res.postedPath ?: MovieStorage.extractPoster(this, res.file, res.hash)
                         db.insert(Movie(title = title, year = year, posterPath = poster,
-                            filePath = res.file.absolutePath, sizeBytes = res.size, hash = res.hash))
+                            filePath = res.file.absolutePath, sizeBytes = res.size, hash = res.hash,
+                            sourceUri = uri.toString(), originalDeleted = if (res.originalDeleted) 1 else 0))
                         ok++; if (!res.originalDeleted) keptOriginals++
                     }
                 } catch (e: Exception) {
@@ -170,6 +195,7 @@ class MainActivity : AppCompatActivity() {
         AlertDialog.Builder(this).setTitle("Storage")
             .setMessage(msg + "\n\nTip: open a movie to delete it and reclaim space.")
             .setPositiveButton("Export library backup (JSON)") { _, _ -> createBackup.launch("moviehub-backup.json") }
+            .setNeutralButton("Cleanup center") { _, _ -> startActivity(Intent(this, CleanupActivity::class.java)) }
             .setNegativeButton("Close", null).show()
     }
 
@@ -186,5 +212,25 @@ class MainActivity : AppCompatActivity() {
             contentResolver.openOutputStream(uri)?.use { it.write(arr.toString(2).toByteArray()) }
             Toast.makeText(this, "Backup exported", Toast.LENGTH_SHORT).show()
         } catch (e: Exception) { Toast.makeText(this, "Export failed: ${e.message}", Toast.LENGTH_LONG).show() }
+    }
+
+    private fun handleShareIntent(intent: Intent?) {
+        if (intent == null) return
+        val uris = mutableListOf<Uri>()
+        try {
+            if (intent.action == Intent.ACTION_SEND_MULTIPLE) {
+                @Suppress("UNCHECKED_CAST")
+                val list: ArrayList<Uri>? = if (android.os.Build.VERSION.SDK_INT >= 33)
+                    intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                else @Suppress("DEPRECATION") intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+                if (list != null) uris.addAll(list)
+            } else if (intent.action == Intent.ACTION_SEND) {
+                val single: Uri? = if (android.os.Build.VERSION.SDK_INT >= 33)
+                    intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_STREAM)
+                if (single != null) uris.add(single)
+            }
+        } catch (e: Exception) { }
+        if (uris.isNotEmpty()) importUris(uris)
     }
 }

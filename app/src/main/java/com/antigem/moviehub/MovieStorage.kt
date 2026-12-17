@@ -124,7 +124,7 @@ object MovieStorage {
         var workingExt = ext
         if (compress) {
             val outTmp = File(tmpDir(ctx), "compressed_${System.currentTimeMillis()}.mp4")
-            val ok = try { transcodeSmaller(ctx, part, outTmp, onProgress) } catch (e: Exception) { false }
+            val ok = try { transcodeSmaller(ctx, part, outTmp) { p -> onProgress(50 + p / 2) } } catch (e: Exception) { false }
             if (ok && outTmp.length() in 1 until part.length()) {
                 part.delete(); working = outTmp; workingExt = "mp4"
             } else {
@@ -179,7 +179,7 @@ object MovieStorage {
             while (latch.count > 0) {
                 try {
                     if (transformer.getProgress(holder) == Transformer.PROGRESS_STATE_AVAILABLE) {
-                        onProgress(50 + holder.progress / 2)
+                        onProgress(holder.progress)
                     }
                 } catch (e: Exception) { }
                 try { Thread.sleep(300) } catch (e: InterruptedException) { break }
@@ -190,6 +190,24 @@ object MovieStorage {
         latch.await()
         try { poll.join(2000) } catch (e: Exception) { }
         return success.get() && dest.exists() && dest.length() > 0
+    }
+
+    /** Re-encode an already-imported movie in place. Keeps the result only if smaller. Returns true if shrunk. */
+    fun shrinkMovie(ctx: Context, m: Movie, onProgress: (Int) -> Unit): Boolean {
+        val src = File(m.filePath)
+        if (!src.exists()) return false
+        val tmp = File(tmpDir(ctx), "shrink_${m.id}_${System.currentTimeMillis()}.mp4")
+        val ok = try { transcodeSmaller(ctx, src, tmp, onProgress) } catch (e: Exception) { false }
+        if (!ok || tmp.length() !in 1 until src.length()) { tmp.delete(); return false }
+        val newHash = sha256(tmp)
+        val dest = File(moviesDir(ctx), "$newHash.mp4")
+        if (dest.absolutePath == src.absolutePath) { tmp.delete(); return false }
+        if (!tmp.renameTo(dest)) { tmp.copyTo(dest, overwrite = true); tmp.delete() }
+        val oldPath = m.filePath
+        m.filePath = dest.absolutePath; m.hash = newHash; m.sizeBytes = dest.length()
+        if (m.posterPath == null) m.posterPath = extractPoster(ctx, dest, newHash)
+        if (oldPath != dest.absolutePath) try { File(oldPath).delete() } catch (e: Exception) { }
+        return true
     }
 
     fun extractPoster(ctx: Context, video: File, hash: String): String? {
