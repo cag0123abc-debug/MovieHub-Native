@@ -7,14 +7,14 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
-import androidx.media3.common.Effects
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Presentation
-import androidx.media3.transformer.AudioEncoderSettings
 import androidx.media3.transformer.Composition
-import androidx.media3.transformer.DefaultEncoderFactoryimport androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.DefaultEncoderFactory
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
@@ -191,8 +191,6 @@ object MovieStorage {
         val encoderFactory = DefaultEncoderFactory.Builder(ctx)
             .setRequestedVideoEncoderSettings(
                 VideoEncoderSettings.Builder().setBitrate(preset.videoBitrate).build())
-            .setRequestedAudioEncoderSettings(
-                AudioEncoderSettings.Builder().setBitrate(preset.audioBitrate).build())
             .build()
         val transformer = Transformer.Builder(ctx)
             .setVideoMimeType(MimeTypes.VIDEO_H265)
