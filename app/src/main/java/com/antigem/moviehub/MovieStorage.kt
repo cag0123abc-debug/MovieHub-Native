@@ -7,19 +7,45 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import androidx.media3.common.Effects
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.Presentation
+import androidx.media3.transformer.AudioEncoderSettings
 import androidx.media3.transformer.Composition
-import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.DefaultEncoderFactoryimport androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.VideoEncoderSettings
 import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.concurrent.CountDownLatch
+
+
+enum class CompressPreset(val label: String, val height: Int, val videoBitrate: Int, val audioBitrate: Int) {
+    OFF("Off (original quality)", 0, 0, 0),
+    COMPACT("Compact ~480p (smallest)", 480, 350_000, 64_000),
+    BALANCED("Balanced ~720p", 720, 900_000, 96_000),
+    QUALITY("Quality ~1080p", 1080, 1_800_000, 128_000);
+
+    companion object {
+        fun fromPrefs(ctx: Context): CompressPreset {
+            val prefs = ctx.getSharedPreferences("moviehub", Context.MODE_PRIVATE)
+            val idx = prefs.getInt("preset_index", -1)
+            if (idx >= 0) return values().getOrElse(idx) { COMPACT }
+            // migrate legacy boolean toggle: on -> COMPACT, off -> OFF... user now wants smallest first, default COMPACT
+            return COMPACT
+        }
+        fun save(ctx: Context, preset: CompressPreset) {
+            ctx.getSharedPreferences("moviehub", Context.MODE_PRIVATE)
+                .edit().putInt("preset_index", preset.ordinal).apply()
+        }
+    }
+}
 
 object MovieStorage {
     fun moviesDir(ctx: Context): File = File(ctx.filesDir, "movies").apply { mkdirs() }
@@ -98,7 +124,7 @@ object MovieStorage {
      * Copy -> verify size -> (optional) transcode smaller -> hash -> move into movies/
      * -> delete original with verification. Throws on copy failure; compression failure falls back to the copy.
      */
-    fun importUri(ctx: Context, uri: Uri, compress: Boolean, onProgress: (Int) -> Unit): ImportResult {
+    fun importUri(ctx: Context, uri: Uri, preset: CompressPreset, onProgress: (Int) -> Unit): ImportResult {
         val (disp, expected) = displayName(ctx, uri)
         val ext = disp.substringAfterLast('.', "mp4").lowercase().filter { it.isLetterOrDigit() }.take(5).ifEmpty { "mp4" }
         val part = File(tmpDir(ctx), "import_${System.currentTimeMillis()}.part")
@@ -122,9 +148,9 @@ object MovieStorage {
 
         var working = part
         var workingExt = ext
-        if (compress) {
+        if (preset != CompressPreset.OFF) {
             val outTmp = File(tmpDir(ctx), "compressed_${System.currentTimeMillis()}.mp4")
-            val ok = try { transcodeSmaller(ctx, part, outTmp) { p -> onProgress(50 + p / 2) } } catch (e: Exception) { false }
+            val ok = try { transcodeSmaller(ctx, part, outTmp, preset) { p -> onProgress(50 + p / 2) } } catch (e: Exception) { false }
             if (ok && outTmp.length() in 1 until part.length()) {
                 part.delete(); working = outTmp; workingExt = "mp4"
             } else {
@@ -159,12 +185,19 @@ object MovieStorage {
     }
 
     @OptIn(UnstableApi::class)
-    private fun transcodeSmaller(ctx: Context, src: File, dest: File, onProgress: (Int) -> Unit): Boolean {
+    private fun transcodeSmaller(ctx: Context, src: File, dest: File, preset: CompressPreset, onProgress: (Int) -> Unit): Boolean {
         val latch = CountDownLatch(1)
         val success = java.util.concurrent.atomic.AtomicBoolean(false)
+        val encoderFactory = DefaultEncoderFactory.Builder(ctx)
+            .setRequestedVideoEncoderSettings(
+                VideoEncoderSettings.Builder().setBitrate(preset.videoBitrate).build())
+            .setRequestedAudioEncoderSettings(
+                AudioEncoderSettings.Builder().setBitrate(preset.audioBitrate).build())
+            .build()
         val transformer = Transformer.Builder(ctx)
-            .setVideoMimeType(MimeTypes.VIDEO_H264)
+            .setVideoMimeType(MimeTypes.VIDEO_H265)
             .setAudioMimeType(MimeTypes.AUDIO_AAC)
+            .setEncoderFactory(encoderFactory)
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                     success.set(true); latch.countDown()
@@ -186,18 +219,23 @@ object MovieStorage {
             }
         }
         poll.isDaemon = true; poll.start()
-        transformer.start(EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(src))).build(), dest.absolutePath)
+        val itemBuilder = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(src)))
+        val srcH = sourceDisplayHeight(ctx, src)
+        if (preset.height > 0 && srcH > preset.height) {
+            itemBuilder.setEffects(Effects(listOf(), listOf(Presentation.createForHeight(preset.height))))
+        }
+        transformer.start(itemBuilder.build(), dest.absolutePath)
         latch.await()
         try { poll.join(2000) } catch (e: Exception) { }
         return success.get() && dest.exists() && dest.length() > 0
     }
 
     /** Re-encode an already-imported movie in place. Keeps the result only if smaller. Returns true if shrunk. */
-    fun shrinkMovie(ctx: Context, m: Movie, onProgress: (Int) -> Unit): Boolean {
+    fun shrinkMovie(ctx: Context, m: Movie, preset: CompressPreset, onProgress: (Int) -> Unit): Boolean {
         val src = File(m.filePath)
         if (!src.exists()) return false
         val tmp = File(tmpDir(ctx), "shrink_${m.id}_${System.currentTimeMillis()}.mp4")
-        val ok = try { transcodeSmaller(ctx, src, tmp, onProgress) } catch (e: Exception) { false }
+        val ok = try { transcodeSmaller(ctx, src, tmp, preset, onProgress) } catch (e: Exception) { false }
         if (!ok || tmp.length() !in 1 until src.length()) { tmp.delete(); return false }
         val newHash = sha256(tmp)
         val dest = File(moviesDir(ctx), "$newHash.mp4")
@@ -208,6 +246,19 @@ object MovieStorage {
         if (m.posterPath == null) m.posterPath = extractPoster(ctx, dest, newHash)
         if (oldPath != dest.absolutePath) try { File(oldPath).delete() } catch (e: Exception) { }
         return true
+    }
+
+    private fun sourceDisplayHeight(ctx: Context, video: File): Int {
+        return try {
+            val r = MediaMetadataRetriever()
+            try {
+                r.setDataSource(video.absolutePath)
+                val w = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+                val h = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+                val rot = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+                if (rot == 90 || rot == 270) w else h
+            } finally { try { r.release() } catch (e: Exception) {} }
+        } catch (e: Exception) { 0 }
     }
 
     fun extractPoster(ctx: Context, video: File, hash: String): String? {

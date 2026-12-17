@@ -79,11 +79,19 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.storageBtn).setOnClickListener { showStorage() }
         findViewById<Button>(R.id.folderBtn).setOnClickListener { pickFolder.launch(null) }
-        val compressCheck = findViewById<android.widget.CheckBox>(R.id.compressCheck)
         val prefs = getSharedPreferences("moviehub", MODE_PRIVATE)
-        compressCheck.isChecked = prefs.getBoolean("compress", false)
-        compressCheck.setOnCheckedChangeListener { _, isChecked ->
-            prefs.edit().putBoolean("compress", isChecked).apply()
+        val presetSpinner = findViewById<android.widget.Spinner>(R.id.presetSpinner)
+        val presetLabels = CompressPreset.values().map { it.label }.toTypedArray()
+        presetSpinner.adapter = android.widget.ArrayAdapter(this,
+            android.R.layout.simple_spinner_item, presetLabels).apply {
+            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+        presetSpinner.setSelection(CompressPreset.fromPrefs(this).ordinal)
+        presetSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: android.widget.AdapterView<*>?, v: android.view.View?, pos: Int, id: Long) {
+                CompressPreset.save(this@MainActivity, CompressPreset.values()[pos])
+            }
+            override fun onNothingSelected(p: android.widget.AdapterView<*>?) {}
         }
         val sortSpinner = findViewById<android.widget.Spinner>(R.id.sortSpinner)
         val sortOptions = arrayOf("Newest first", "Title A-Z", "Largest first", "Last watched")
@@ -144,7 +152,7 @@ class MainActivity : AppCompatActivity() {
                     Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             } catch (e: Exception) { }
         }
-        val compress = getSharedPreferences("moviehub", MODE_PRIVATE).getBoolean("compress", false)
+        val preset = CompressPreset.fromPrefs(this)
         val dialogView = layoutInflater.inflate(R.layout.dialog_progress, null)
         val status = dialogView.findViewById<TextView>(R.id.status)
         val bar = dialogView.findViewById<ProgressBar>(R.id.bar)
@@ -156,7 +164,7 @@ class MainActivity : AppCompatActivity() {
             uris.forEachIndexed { idx, uri ->
                 runOnUiThread { status.text = "Importing ${idx + 1}/${uris.size}…" }
                 try {
-                    val res = MovieStorage.importUri(this, uri, compress) { pct ->
+                    val res = MovieStorage.importUri(this, uri, preset) { pct ->
                         runOnUiThread { if (pct >= 0) bar.progress = pct }
                     }
                     if (res.duplicate || db.byHash(res.hash) != null) { dup++ }

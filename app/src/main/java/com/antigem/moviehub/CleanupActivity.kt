@@ -128,13 +128,18 @@ class CleanupActivity : AppCompatActivity() {
     }
 
     private fun shrinkLibrary() {
+        val preset = CompressPreset.fromPrefs(this)
+        if (preset == CompressPreset.OFF) {
+            Toast.makeText(this, "Compression is set to Off — pick Compact/Balanced/Quality on the main screen first", Toast.LENGTH_LONG).show()
+            return
+        }
         val movies = db.all().sortedByDescending { it.sizeBytes }
         if (movies.isEmpty()) { Toast.makeText(this, "Library is empty", Toast.LENGTH_SHORT).show(); return }
         shrinkCancelled = false
         val dialogView = layoutInflater.inflate(R.layout.dialog_progress, null)
         val status = dialogView.findViewById<TextView>(R.id.status)
         val bar = dialogView.findViewById<ProgressBar>(R.id.bar)
-        val dialog = AlertDialog.Builder(this).setTitle("Shrinking library")
+        val dialog = AlertDialog.Builder(this).setTitle("Shrinking library (" + CompressPreset.fromPrefs(this).label + ")")
             .setView(dialogView)
             .setNegativeButton("Cancel after current") { _, _ -> shrinkCancelled = true }
             .create()
@@ -146,7 +151,7 @@ class CleanupActivity : AppCompatActivity() {
                 runOnUiThread { status.text = "Shrinking ${m.title} (${idx + 1}/${movies.size})…"; bar.progress = 0 }
                 val before = m.sizeBytes
                 val ok = try {
-                    MovieStorage.shrinkMovie(this, m) { p -> runOnUiThread { bar.progress = p } }
+                    MovieStorage.shrinkMovie(this, m, preset) { p -> runOnUiThread { bar.progress = p } }
                 } catch (e: Exception) { false }
                 if (ok) {
                     db.update(m); savedTotal += (before - m.sizeBytes); shrunk++
