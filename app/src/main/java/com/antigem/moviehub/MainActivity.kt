@@ -29,6 +29,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var emptyText: TextView
     private var watchlistOnly = false
     private var query = ""
+    private var genreFilter = ""
+    private var featured: Movie? = null
+    private lateinit var chipsAdapter: GenreChipAdapter
+    private lateinit var heroTitle: TextView
+    private lateinit var heroMeta: TextView
+    private lateinit var heroBadge: TextView
+    private lateinit var heroPoster: android.widget.ImageView
+    private lateinit var heroPlayBtn: Button
+    private lateinit var heroDetailBtn: Button
+    private var gridSpan = 3
     private var sortIndex = 0
 
     private val pickDocs = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -65,8 +75,25 @@ class MainActivity : AppCompatActivity() {
         libraryAdapter = MovieAdapter(R.layout.item_movie, emptyList()) { openDetail(it) }
         continueRv.adapter = continueAdapter
         continueRv.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        val chipsRv: RecyclerView = findViewById(R.id.chipsRv)
+        chipsAdapter = GenreChipAdapter(listOf(""), "") { g -> genreFilter = g; refresh() }
+        chipsRv.adapter = chipsAdapter
+        chipsRv.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        heroTitle = findViewById(R.id.heroTitle)
+        heroMeta = findViewById(R.id.heroMeta)
+        heroBadge = findViewById(R.id.heroBadge)
+        heroPoster = findViewById(R.id.heroPoster)
+        heroPlayBtn = findViewById(R.id.heroPlayBtn)
+        heroDetailBtn = findViewById(R.id.heroDetailBtn)
+        heroPlayBtn.setOnClickListener {
+            val f = featured
+            if (f == null) pickDocs.launch(arrayOf("video/*"))
+            else startActivity(Intent(this, PlayerActivity::class.java).putExtra("id", f.id))
+        }
+        heroDetailBtn.setOnClickListener { featured?.let { openDetail(it) } }
         libraryRv.adapter = libraryAdapter
-        libraryRv.layoutManager = GridLayoutManager(this, 3)
+        gridSpan = (resources.configuration.screenWidthDp / 170).coerceIn(2, 6)
+        libraryRv.layoutManager = GridLayoutManager(this, gridSpan)
 
         findViewById<Button>(R.id.importBtn).setOnClickListener {
             pickDocs.launch(arrayOf("video/*"))
@@ -117,7 +144,15 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
-    override fun onResume() { super.onResume(); refresh() }
+    override fun onResume() {
+        super.onResume()
+        val span = (resources.configuration.screenWidthDp / 170).coerceIn(2, 6)
+        if (span != gridSpan) {
+            gridSpan = span
+            findViewById<RecyclerView>(R.id.libraryRv).layoutManager = GridLayoutManager(this, span)
+        }
+        refresh()
+    }
 
     private fun openDetail(m: Movie) {
         startActivity(Intent(this, DetailActivity::class.java).putExtra("id", m.id))
@@ -125,10 +160,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun refresh() {
         val all = db.all()
+        val genres = all.map { it.genre.trim() }.filter { it.isNotEmpty() }.distinct().sortedBy { it.lowercase() }
+        if (genreFilter.isNotEmpty() && genreFilter !in genres) genreFilter = ""
+        chipsAdapter.submit(listOf("") + genres, genreFilter)
         val filtered = all.filter { m ->
             val matchesQ = query.isEmpty() || m.title.lowercase().contains(query) ||
                 m.genre.lowercase().contains(query) || m.year.contains(query)
-            matchesQ && (!watchlistOnly || m.watchlist == 1)
+            val matchesG = genreFilter.isEmpty() || m.genre.trim().equals(genreFilter, ignoreCase = true)
+            matchesQ && matchesG && (!watchlistOnly || m.watchlist == 1)
         }
         val sorted = when (sortIndex) {
             1 -> filtered.sortedBy { it.title.lowercase() }
@@ -140,9 +179,32 @@ class MainActivity : AppCompatActivity() {
         val cont = all.filter { it.posMs > 5000 && (it.durationMs == 0L || it.posMs < it.durationMs * 0.97) }
             .sortedByDescending { it.updatedAt }
         continueAdapter.submit(cont)
+        updateHero(cont.firstOrNull() ?: all.firstOrNull())
         continueRv.visibility = if (cont.isEmpty()) View.GONE else View.VISIBLE
         findViewById<View>(R.id.continueLabel).visibility = continueRv.visibility
         emptyText.visibility = if (all.isEmpty()) View.VISIBLE else View.GONE
+    }
+
+    private fun updateHero(f: Movie?) {
+        featured = f
+        if (f == null) {
+            heroBadge.text = "🎬 WELCOME TO MOVIEHUB"
+            heroTitle.text = "Your library lives here"
+            heroMeta.text = "Import a movie and it will feature here"
+            heroPoster.setImageBitmap(null)
+            heroPlayBtn.text = "+  Import a movie"
+            heroDetailBtn.visibility = View.GONE
+        } else {
+            val resuming = f.posMs > 5000
+            heroBadge.text = if (resuming) "▶ CONTINUE WATCHING" else "▶ FEATURED"
+            heroTitle.text = f.title
+            heroMeta.text = listOf(f.year, f.genre).filter { it.isNotBlank() }.joinToString(" · ") +
+                if (resuming && f.durationMs > 0) "  ·  Resume at ${fmtTime(f.posMs)} of ${fmtTime(f.durationMs)}" else ""
+            val bmp = loadBitmapScaled(f.posterPath, 1200, 800)
+            if (bmp != null) heroPoster.setImageBitmap(bmp) else heroPoster.setImageBitmap(null)
+            heroPlayBtn.text = if (resuming) "▶  Resume" else "▶  Play"
+            heroDetailBtn.visibility = View.VISIBLE
+        }
     }
 
     private fun importUris(uris: List<Uri>) {

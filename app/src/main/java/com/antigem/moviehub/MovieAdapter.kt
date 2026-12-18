@@ -36,3 +36,36 @@ class MovieAdapter(
         h.itemView.setOnClickListener { onClick(m) }
     }
 }
+
+class GenreChipAdapter(
+    private var items: List<String>,
+    private var selected: String,
+    private val onSelect: (String) -> Unit
+) : RecyclerView.Adapter<GenreChipAdapter.VH>() {
+    class VH(v: View) : RecyclerView.ViewHolder(v) {
+        val chip: TextView = v as TextView
+    }
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+        val tv = TextView(parent.context).apply {
+            layoutParams = ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setPadding(36, 14, 36, 16)
+            textSize = 13f
+        }
+        (tv.layoutParams as ViewGroup.MarginLayoutParams).marginEnd = 16
+        return VH(tv)
+    }
+    override fun getItemCount() = items.size
+    fun submit(newItems: List<String>, newSelected: String) {
+        items = newItems; selected = newSelected; notifyDataSetChanged()
+    }
+    override fun onBindViewHolder(h: VH, pos: Int) {
+        val g = items[pos]
+        val isSel = g == selected
+        h.chip.text = if (g.isEmpty()) "All" else g
+        h.chip.setTextColor(if (isSel) android.graphics.Color.WHITE else 0xFF9AA3B8.toInt())
+        h.chip.setTypeface(null, if (isSel) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+        h.chip.background = h.itemView.resources.getDrawable(
+            if (isSel) R.drawable.bg_chip_selected else R.drawable.bg_chip_unselected, null)
+        h.chip.setOnClickListener { onSelect(g) }
+    }
+}

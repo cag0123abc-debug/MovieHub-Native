@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="12dp">
-    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="🧹 Cleanup Center" android:textSize="24sp" android:textStyle="bold"/>
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Biggest movies, kept originals, duplicates and missing files — all in one place." android:textColor="#666"/>
-    <Button android:id="@+id/shrinkBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="Shrink whole library (recompress, keep smaller files)"/>
-    <androidx.recyclerview.widget.RecyclerView android:id="@+id/cleanupRv" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="8dp"/>
-    <TextView android:id="@+id/cleanupEmpty" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:padding="20dp" android:text="Library looks clean. 🎉"/>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="14dp">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="🧹 Cleanup Center" android:textSize="24sp" android:textStyle="bold" android:textColor="@color/textPrimary"/>
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Biggest movies, kept originals, duplicates and missing files — all in one place." android:textColor="@color/textSecondary"/>
+    <Button android:id="@+id/shrinkBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="Shrink whole library (recompress, keep smaller files)" android:textAllCaps="false" android:textColor="#FFFFFF" android:background="@drawable/bg_primary_btn"/>
+    <androidx.recyclerview.widget.RecyclerView android:id="@+id/cleanupRv" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="10dp"/>
+    <TextView android:id="@+id/cleanupEmpty" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:padding="20dp" android:textColor="@color/textSecondary" android:text="Library looks clean. 🎉"/>
 </LinearLayout>

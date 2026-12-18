@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#0B0F19</color>
+    <color name="surface">#151B2D</color>
+    <color name="surface2">#1E2742</color>
+    <color name="stroke">#27314F</color>
+    <color name="accent">#8B5CF6</color>
+    <color name="accent2">#EC4899</color>
+    <color name="textPrimary">#FFFFFF</color>
+    <color name="textSecondary">#9AA3B8</color>
+    <color name="chipUnselected">#1C2438</color>
+</resources>
