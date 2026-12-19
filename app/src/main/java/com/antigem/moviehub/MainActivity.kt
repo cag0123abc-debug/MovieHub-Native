@@ -222,10 +222,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun refresh() {
         val all = db.all()
-        val genres = all.map { it.genre.trim() }.filter { it.isNotEmpty() }.distinct().sortedBy { it.lowercase() }
+        val movieItems = all.filter { it.showId == 0L }
+        val genres = movieItems.map { it.genre.trim() }.filter { it.isNotEmpty() }.distinct().sortedBy { it.lowercase() }
         if (genreFilter.isNotEmpty() && genreFilter !in genres) genreFilter = ""
         chipsAdapter.submit(listOf("") + genres, genreFilter)
-        val filtered = all.filter { m ->
+        val filtered = movieItems.filter { m ->
             val matchesQ = query.isEmpty() || m.title.lowercase().contains(query) ||
                 m.genre.lowercase().contains(query) || m.year.contains(query)
             val matchesG = genreFilter.isEmpty() || m.genre.trim().equals(genreFilter, ignoreCase = true)
@@ -244,14 +245,15 @@ class MainActivity : AppCompatActivity() {
         val folderList = db.folders()
         val counts = all.groupBy { it.folderId }.mapValues { it.value.size }
         foldersAdapter.submit(folderList, counts)
-        recentAdapter.submit(all.sortedByDescending { it.addedAt }.take(10))
+        val recentMovies = movieItems.sortedByDescending { it.addedAt }.take(10)
+        recentAdapter.submit(recentMovies)
         val recentRv: RecyclerView = findViewById(R.id.recentRv)
-        recentRv.visibility = if (all.isEmpty()) View.GONE else View.VISIBLE
+        recentRv.visibility = if (recentMovies.isEmpty()) View.GONE else View.VISIBLE
         findViewById<View>(R.id.recentLabel).visibility = recentRv.visibility
         updateHero(cont.firstOrNull() ?: all.firstOrNull())
         continueRv.visibility = if (cont.isEmpty()) View.GONE else View.VISIBLE
         findViewById<View>(R.id.continueLabel).visibility = continueRv.visibility
-        emptyText.visibility = if (all.isEmpty()) View.VISIBLE else View.GONE
+        emptyText.visibility = if (movieItems.isEmpty()) View.VISIBLE else View.GONE
     }
 
     private fun updateHero(f: Movie?) {
