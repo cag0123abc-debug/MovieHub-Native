@@ -50,6 +50,7 @@ enum class CompressPreset(val label: String, val height: Int, val videoBitrate: 
     }
 }
 
+@OptIn(UnstableApi::class)
 object MovieStorage {
     fun moviesDir(ctx: Context): File = File(ctx.filesDir, "movies").apply { mkdirs() }
     fun postersDir(ctx: Context): File = File(ctx.filesDir, "posters").apply { mkdirs() }
