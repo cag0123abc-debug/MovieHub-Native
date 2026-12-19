@@ -165,9 +165,11 @@ object MovieStorage {
             return ImportResult(dest, hash, null, dest.length(), disp, false, true)
         }
         if (!working.renameTo(dest)) { working.copyTo(dest, overwrite = true); working.delete() }
+        // Do not delete the user's source until the caller has committed the
+        // imported movie to the database. If the app is interrupted here, the
+        // source remains safe and the copied file can be recovered as an orphan.
         val poster = extractPoster(ctx, dest, hash)
-        val deleted = tryDeleteAndVerifyOriginal(ctx, uri)
-        return ImportResult(dest, hash, poster, dest.length(), disp, deleted, false)
+        return ImportResult(dest, hash, poster, dest.length(), disp, false, false)
     }
 
     /** Try every deletion route, then verify the source is really gone. */
