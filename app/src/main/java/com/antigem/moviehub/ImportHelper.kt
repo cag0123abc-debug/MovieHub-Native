@@ -91,7 +91,7 @@ object ImportHelper {
                         .setMessage(full)
                         .setPositiveButton("Retry failed (${failedUris.size})") { _, _ ->
                             val retry = synchronized(failedUris) { failedUris.toList() }
-                            if (retry.isNotEmpty()) importIntoFolder(activity, db, retry, folderId, onDone)
+                            if (retry.isNotEmpty()) importIntoFolder(activity, db, retry, folderId, showId, seasonNumber, nextEpisode, onDone)
                         }
                         .setNegativeButton("Close", null)
                         .show()
