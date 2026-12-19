@@ -1,0 +1,223 @@
+package com.antigem.moviehub
+
+import android.content.Context
+import android.net.Uri
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.security.MessageDigest
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+
+/**
+ * Portable, offline library backup. The archive contains the actual movie files,
+ * poster images, folder definitions, and library metadata. Restore is merge-only:
+ * existing movies are updated by SHA-256 identity and no existing video is overwritten.
+ */
+object LibraryBackup {
+    data class Result(val movies: Int, val bytes: Long)
+
+    fun export(context: Context, db: MovieDb, target: Uri, progress: (String) -> Unit): Result {
+        val movies = db.all()
+        val folders = db.folders()
+        val manifest = JSONObject().put("format", "moviehub-library").put("version", 1)
+            .put("createdAt", System.currentTimeMillis())
+        val folderArray = JSONArray()
+        folders.forEach { f ->
+            folderArray.put(JSONObject().put("id", f.id).put("name", f.name)
+                .put("type", f.type).put("createdAt", f.createdAt))
+        }
+        manifest.put("folders", folderArray)
+        val movieArray = JSONArray()
+        val validMovies = movies.filter { File(it.filePath).isFile }
+        if (validMovies.size != movies.size) {
+            val missing = movies.size - validMovies.size
+            throw IllegalStateException("$missing movie file(s) are missing. Run Cleanup Center and repair/remove those entries before creating a complete backup.")
+        }
+        validMovies.forEachIndexed { index, movie ->
+            val videoEntry = "movies/${movie.hash.ifBlank { movie.id.toString() }}.${File(movie.filePath).extension.ifBlank { "bin" }}"
+            val posterFile = movie.posterPath?.let(::File)?.takeIf { it.isFile }
+            val posterEntry = posterFile?.let { "posters/${movie.id}_${it.name}" }
+            movieArray.put(JSONObject().apply {
+                put("id", movie.id); put("title", movie.title); put("synopsis", movie.synopsis)
+                put("genre", movie.genre); put("year", movie.year); put("hash", movie.hash)
+                put("sizeBytes", movie.sizeBytes); put("addedAt", movie.addedAt)
+                put("updatedAt", movie.updatedAt); put("posMs", movie.posMs)
+                put("durationMs", movie.durationMs); put("watchlist", movie.watchlist)
+                put("favorite", movie.favorite); put("userRating", movie.userRating)
+                put("folderId", movie.folderId); put("videoEntry", videoEntry)
+                put("posterEntry", posterEntry ?: JSONObject.NULL)
+            })
+        }
+        manifest.put("movies", movieArray)
+
+        var written = 0L
+        context.contentResolver.openOutputStream(target, "w")?.use { raw ->
+            ZipOutputStream(raw.buffered()).use { zip ->
+                zip.putNextEntry(ZipEntry("manifest.json"))
+                zip.write(manifest.toString().toByteArray(Charsets.UTF_8))
+                zip.closeEntry()
+                validMovies.forEachIndexed { index, movie ->
+                    val video = File(movie.filePath)
+                    progress("Backing up ${index + 1}/${validMovies.size}: ${movie.title}")
+                    written += addFile(zip, video, "movies/${movie.hash.ifBlank { movie.id.toString() }}.${video.extension.ifBlank { "bin" }}")
+                    val poster = movie.posterPath?.let(::File)?.takeIf { it.isFile }
+                    if (poster != null) written += addFile(zip, poster, "posters/${movie.id}_${poster.name}")
+                }
+                zip.finish()
+            }
+        } ?: throw IllegalStateException("Could not open the selected backup destination")
+        return Result(validMovies.size, written)
+    }
+
+    private fun addFile(zip: ZipOutputStream, file: File, entryName: String): Long {
+        zip.putNextEntry(ZipEntry(entryName))
+        var count = 0L
+        FileInputStream(file).buffered().use { input ->
+            val buffer = ByteArray(256 * 1024)
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                zip.write(buffer, 0, n)
+                count += n
+            }
+        }
+        zip.closeEntry()
+        return count
+    }
+
+    fun restore(context: Context, db: MovieDb, source: Uri, progress: (String) -> Unit): Result {
+        val staging = File(context.cacheDir, "restore_${System.currentTimeMillis()}").apply { mkdirs() }
+        try {
+            var manifest: JSONObject? = null
+            var expanded = 0L
+            context.contentResolver.openInputStream(source)?.use { raw ->
+                ZipInputStream(raw.buffered()).use { zip ->
+                    while (true) {
+                        val entry = zip.nextEntry ?: break
+                        val name = entry.name
+                        if (name.startsWith("/") || name.split('/').any { it == ".." } ||
+                            !(name == "manifest.json" || name.startsWith("movies/") || name.startsWith("posters/"))) {
+                            throw IllegalStateException("Backup contains an unexpected or unsafe file path")
+                        }
+                        val out = File(staging, name).canonicalFile
+                        if (!out.path.startsWith(staging.canonicalPath + File.separator)) {
+                            throw IllegalStateException("Backup contains an unsafe file path")
+                        }
+                        out.parentFile?.mkdirs()
+                        if (name == "manifest.json") {
+                            val bytes = zip.readBytes()
+                            if (bytes.size > 10 * 1024 * 1024) throw IllegalStateException("Backup manifest is too large")
+                            manifest = JSONObject(String(bytes, Charsets.UTF_8))
+                        } else {
+                            FileOutputStream(out).buffered().use { dest ->
+                                val buffer = ByteArray(256 * 1024)
+                                while (true) {
+                                    val n = zip.read(buffer)
+                                    if (n < 0) break
+                                    expanded += n
+                                    if (expanded > 200L * 1024 * 1024 * 1024) {
+                                        throw IllegalStateException("Backup expands beyond the 200 GB safety limit")
+                                    }
+                                    dest.write(buffer, 0, n)
+                                }
+                            }
+                        }
+                        zip.closeEntry()
+                    }
+                }
+            } ?: throw IllegalStateException("Could not open the selected backup")
+            val root = manifest ?: throw IllegalStateException("This is not a MovieHub library backup (manifest missing)")
+            if (root.optString("format") != "moviehub-library" || root.optInt("version") != 1) {
+                throw IllegalStateException("This MovieHub backup version is not supported")
+            }
+
+            val folderMap = mutableMapOf<Long, Long>()
+            val folderArray = root.optJSONArray("folders") ?: JSONArray()
+            for (i in 0 until folderArray.length()) {
+                val f = folderArray.optJSONObject(i) ?: continue
+                val oldId = f.optLong("id")
+                val name = f.optString("name").trim()
+                val type = f.optString("type", "movie")
+                if (name.isEmpty()) continue
+                val existing = db.folders().firstOrNull { it.name.equals(name, true) && it.type == type }
+                folderMap[oldId] = existing?.id ?: db.createFolder(name, type)
+            }
+
+            var restored = 0
+            var restoredBytes = 0L
+            val movieArray = root.optJSONArray("movies") ?: JSONArray()
+            for (i in 0 until movieArray.length()) {
+                val item = movieArray.optJSONObject(i) ?: continue
+                val hash = item.optString("hash")
+                val videoEntry = item.optString("videoEntry")
+                val stagedVideo = File(staging, videoEntry)
+                if (hash.isBlank() || !stagedVideo.isFile || sha256(stagedVideo) != hash) continue
+                progress("Restoring ${i + 1}/${movieArray.length()}: ${item.optString("title")}")
+                val ext = stagedVideo.extension.ifBlank { "mp4" }
+                val dest = File(MovieStorage.moviesDir(context), "$hash.$ext")
+                if (!dest.exists()) {
+                    stagedVideo.copyTo(dest)
+                    restoredBytes += dest.length()
+                }
+                val posterEntry = item.optString("posterEntry").takeIf { it.isNotBlank() && it != "null" }
+                val stagedPoster = posterEntry?.let { File(staging, it) }?.takeIf { it.isFile }
+                val posterDest = stagedPoster?.let {
+                    val safeName = it.name.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                    File(MovieStorage.postersDir(context), "restore_${hash}_$safeName").also { target ->
+                        if (!target.exists()) it.copyTo(target)
+                    }
+                }
+                val folderId = folderMap[item.optLong("folderId")] ?: 0L
+                val existing = db.byHash(hash)
+                if (existing != null) {
+                    existing.title = item.optString("title", existing.title)
+                    existing.synopsis = item.optString("synopsis", existing.synopsis)
+                    existing.genre = item.optString("genre", existing.genre)
+                    existing.year = item.optString("year", existing.year)
+                    existing.posMs = item.optLong("posMs", existing.posMs)
+                    existing.durationMs = item.optLong("durationMs", existing.durationMs)
+                    existing.watchlist = item.optInt("watchlist", existing.watchlist)
+                    existing.favorite = item.optInt("favorite", existing.favorite)
+                    existing.userRating = item.optInt("userRating", existing.userRating)
+                    if (folderId > 0) existing.folderId = folderId
+                    if (posterDest != null) existing.posterPath = posterDest.absolutePath
+                    db.update(existing)
+                } else {
+                    val inserted = db.insert(Movie(
+                        title = item.optString("title", "Restored movie"),
+                        synopsis = item.optString("synopsis"), genre = item.optString("genre"),
+                        year = item.optString("year"), posterPath = posterDest?.absolutePath,
+                        filePath = dest.absolutePath, sizeBytes = dest.length(), hash = hash,
+                        addedAt = item.optLong("addedAt", System.currentTimeMillis()),
+                        updatedAt = item.optLong("updatedAt", System.currentTimeMillis()),
+                        posMs = item.optLong("posMs"), durationMs = item.optLong("durationMs"),
+                        watchlist = item.optInt("watchlist"), favorite = item.optInt("favorite"),
+                        userRating = item.optInt("userRating"), folderId = folderId,
+                        sourceUri = null, originalDeleted = 1
+                    ))
+                    if (inserted > 0) restored++
+                }
+            }
+            return Result(restored, restoredBytes)
+        } finally {
+            staging.deleteRecursively()
+        }
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().buffered().use { input ->
+            val buffer = ByteArray(256 * 1024)
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                digest.update(buffer, 0, n)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+}
