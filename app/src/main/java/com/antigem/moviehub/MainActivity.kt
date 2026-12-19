@@ -303,8 +303,10 @@ class MainActivity : AppCompatActivity() {
                         runOnUiThread { if (pct >= 0) bar.progress = pct }
                     }
                     val existingMovie = db.byHash(res.hash)
-                    if (existingMovie != null) { dup++ }
-                    else {
+                    if (existingMovie != null) {
+                        if (existingMovie.deletedAt > 0) db.restoreFromRecentlyDeleted(existingMovie.id)
+                        dup++
+                    } else {
                         val (title, year) = MovieStorage.guessTitle(res.displayName)
                         val poster = res.postedPath ?: MovieStorage.extractPoster(this, res.file, res.hash)
                         val imported = Movie(title = title, year = year, posterPath = poster,
