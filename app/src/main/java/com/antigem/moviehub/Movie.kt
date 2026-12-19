@@ -142,7 +142,7 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
     fun moviesInFolder(folderId: Long): List<Movie> = all().filter { it.folderId == folderId }
     fun folders(): List<Folder> {
         try {
-            val count = readableDatabase.query("folders", null, null, null, null, null).use { it.count }
+            val count = readableDatabase.query("folders", null, null, null, null, null, null).use { it.count }
             if (count == 0) {
                 createFolder("Movies", "movie")
                 createFolder("Shorts", "short")
