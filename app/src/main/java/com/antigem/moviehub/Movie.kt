@@ -47,7 +47,7 @@ data class Folder(
     var createdAt: Long = System.currentTimeMillis()
 )
 
-class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null, 8) {
+class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null, 9) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE movies(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -94,6 +94,9 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
             try { db.execSQL("CREATE TABLE IF NOT EXISTS tv_shows(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, synopsis TEXT DEFAULT '', year TEXT DEFAULT '', poster_path TEXT, created_at INTEGER)") } catch (e: Exception) { }
             try { db.execSQL("CREATE INDEX IF NOT EXISTS idx_movies_show_episode ON movies(show_id, season_number, episode_number)") } catch (e: Exception) { }
         }
+        if (old < 9) {
+            try { ensureMovieColumns(db) } catch (e: Exception) { }
+        }
     }
 
     private fun ensureMovieColumns(db: SQLiteDatabase) {
@@ -112,18 +115,16 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
             "deleted_at" to "INTEGER DEFAULT 0",
             "show_id" to "INTEGER DEFAULT 0",
             "season_number" to "INTEGER DEFAULT 0",
-            "episode_number" to "INTEGER DEFAULT 0"
+            "episode_number" to "INTEGER DEFAULT 0",
+            "intro_start_ms" to "INTEGER DEFAULT -1",
+            "intro_end_ms" to "INTEGER DEFAULT -1",
+            "outro_start_ms" to "INTEGER DEFAULT -1",
+            "outro_end_ms" to "INTEGER DEFAULT -1"
         )
         wanted.forEach { (col, def) ->
             if (col !in existing) {
                 try { db.execSQL("ALTER TABLE movies ADD COLUMN $col $def") } catch (e: Exception) { }
             }
-        }
-        if (old < 8) {
-            db.execSQL("ALTER TABLE movies ADD COLUMN intro_start_ms INTEGER DEFAULT -1")
-            db.execSQL("ALTER TABLE movies ADD COLUMN intro_end_ms INTEGER DEFAULT -1")
-            db.execSQL("ALTER TABLE movies ADD COLUMN outro_start_ms INTEGER DEFAULT -1")
-            db.execSQL("ALTER TABLE movies ADD COLUMN outro_end_ms INTEGER DEFAULT -1")
         }
     }
 
