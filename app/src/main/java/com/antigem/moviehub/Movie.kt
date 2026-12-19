@@ -47,7 +47,7 @@ data class Folder(
     var createdAt: Long = System.currentTimeMillis()
 )
 
-class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null, 7) {
+class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null, 8) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE movies(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -90,6 +90,12 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
             db.execSQL("ALTER TABLE movies ADD COLUMN episode_number INTEGER DEFAULT 0")
             db.execSQL("CREATE TABLE IF NOT EXISTS tv_shows(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, synopsis TEXT DEFAULT '', year TEXT DEFAULT '', poster_path TEXT, created_at INTEGER)")
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_movies_show_episode ON movies(show_id, season_number, episode_number)")
+        }
+        if (old < 8) {
+            db.execSQL("ALTER TABLE movies ADD COLUMN intro_start_ms INTEGER DEFAULT -1")
+            db.execSQL("ALTER TABLE movies ADD COLUMN intro_end_ms INTEGER DEFAULT -1")
+            db.execSQL("ALTER TABLE movies ADD COLUMN outro_start_ms INTEGER DEFAULT -1")
+            db.execSQL("ALTER TABLE movies ADD COLUMN outro_end_ms INTEGER DEFAULT -1")
         }
     }
 
