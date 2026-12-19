@@ -36,13 +36,11 @@ object ImportHelper {
                     val res = MovieStorage.importUri(activity, uri, preset) { pct ->
                         activity.runOnUiThread { if (pct >= 0) bar.progress = pct }
                     }
-                    if (res.duplicate || db.byHash(res.hash) != null) {
+                    val existingMovie = db.byHash(res.hash)
+                    if (existingMovie != null) {
                         dup++
-                        if (res.duplicate) {
-                            val existing = db.byHash(res.hash)
-                            if (existing != null && folderId > 0 && existing.folderId != folderId) {
-                                db.setMovieFolder(existing.id, folderId)
-                            }
+                        if (folderId > 0 && existingMovie.folderId != folderId) {
+                            db.setMovieFolder(existingMovie.id, folderId)
                         }
                     } else {
                         val (title, year) = MovieStorage.guessTitle(res.displayName)
