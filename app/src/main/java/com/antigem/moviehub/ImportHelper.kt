@@ -41,6 +41,7 @@ object ImportHelper {
                     if (existingMovie != null) {
                         if (existingMovie.deletedAt > 0) db.restoreFromRecentlyDeleted(existingMovie.id)
                         if (showId > 0) {
+                            existingMovie.deletedAt = 0L
                             existingMovie.showId = showId
                             existingMovie.seasonNumber = seasonNumber
                             existingMovie.episodeNumber = nextEpisode++
