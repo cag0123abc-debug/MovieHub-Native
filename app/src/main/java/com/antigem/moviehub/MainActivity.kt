@@ -382,6 +382,7 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton("Close", null).create()
         actionBtn("Export full library backup (.zip)") { dialog.dismiss(); createBackup.launch("MovieHub-library-backup.zip") }
         actionBtn("Restore library backup (.zip)") { dialog.dismiss(); pickBackup.launch(arrayOf("application/zip", "application/x-zip-compressed")) }
+        actionBtn("Recently Deleted") { dialog.dismiss(); startActivity(Intent(this, TrashActivity::class.java)) }
         actionBtn("Cleanup center") { dialog.dismiss(); startActivity(Intent(this, CleanupActivity::class.java)) }
         dialog.show()
     }
@@ -468,29 +469,13 @@ class MainActivity : AppCompatActivity() {
     private fun batchDelete() {
         val movies = selectedMovies()
         if (movies.isEmpty()) return
-        AlertDialog.Builder(this).setTitle("Remove ${movies.size} movie(s) from MovieHub?")
-            .setMessage("Only MovieHub's private copies and posters will be deleted. Original files outside MovieHub will be left untouched.")
-            .setPositiveButton("Delete MovieHub copies") { _, _ ->
-                Thread {
-                    var removed = 0
-                    var failed = 0
-                    movies.forEach { m ->
-                        val video = java.io.File(m.filePath)
-                        val ok = try { !video.exists() || video.delete() } catch (e: Exception) { false }
-                        if (ok) {
-                            try { m.posterPath?.let { java.io.File(it).delete() } } catch (e: Exception) { }
-                            db.delete(m.id)
-                            removed++
-                        } else failed++
-                    }
-                    runOnUiThread {
-                        libraryAdapter.setSelectionMode(false)
-                        val message = if (failed == 0) "Removed $removed movie(s). Original files were not touched."
-                            else "Removed $removed movie(s); $failed could not be deleted and remain in your library."
-                        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
-                        refresh()
-                    }
-                }.start()
+        AlertDialog.Builder(this).setTitle("Move ${movies.size} movie(s) to Recently Deleted?")
+            .setMessage("The selected movies will be hidden from your library but kept safely inside MovieHub. You can restore them later or permanently delete them from Recently Deleted. Original files outside MovieHub will be left untouched.")
+            .setPositiveButton("Move to Recently Deleted") { _, _ ->
+                movies.forEach { db.moveToRecentlyDeleted(it.id) }
+                libraryAdapter.setSelectionMode(false)
+                Toast.makeText(this, "Moved ${movies.size} movie(s) to Recently Deleted", Toast.LENGTH_LONG).show()
+                refresh()
             }
             .setNegativeButton("Cancel", null).show()
     }
