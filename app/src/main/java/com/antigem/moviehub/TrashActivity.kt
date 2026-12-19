@@ -75,6 +75,12 @@ class TrashActivity : AppCompatActivity() {
     }
 
     private fun restoreMovie(movie: Movie) {
+        if (!File(movie.filePath).isFile) {
+            AlertDialog.Builder(this).setTitle("Movie file is missing")
+                .setMessage("MovieHub cannot restore this entry because its private video copy is missing. It will remain in Recently Deleted until you remove the entry.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
         db.restoreFromRecentlyDeleted(movie.id)
         Toast.makeText(this, "${movie.title} restored to your library", Toast.LENGTH_SHORT).show()
         refresh()
