@@ -223,7 +223,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refresh() {
-        applyHomeLayoutPreferences()
         val all = db.all()
         val movieItems = all.filter { it.showId == 0L }
         val genres = movieItems.map { it.genre.trim() }.filter { it.isNotEmpty() }.distinct().sortedBy { it.lowercase() }
@@ -257,6 +256,7 @@ class MainActivity : AppCompatActivity() {
         continueRv.visibility = if (cont.isEmpty()) View.GONE else View.VISIBLE
         findViewById<View>(R.id.continueLabel).visibility = continueRv.visibility
         emptyText.visibility = if (movieItems.isEmpty()) View.VISIBLE else View.GONE
+        applyHomeLayoutPreferences()
     }
 
     private fun updateHero(f: Movie?) {
