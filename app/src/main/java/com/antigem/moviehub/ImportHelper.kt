@@ -8,7 +8,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 
 object ImportHelper {
-    fun importIntoFolder(activity: AppCompatActivity, db: MovieDb, uris: List<Uri>, folderId: Long, onDone: () -> Unit) {
+    fun importIntoFolder(activity: AppCompatActivity, db: MovieDb, uris: List<Uri>, folderId: Long, showId: Long = 0L, seasonNumber: Int = 0, startingEpisode: Int = 1, onDone: () -> Unit) {
         uris.forEach { u ->
             try {
                 activity.contentResolver.takePersistableUriPermission(u,
@@ -24,6 +24,7 @@ object ImportHelper {
         dialog.show()
         var ok = 0; var dup = 0; var failed = 0; var kept = 0
         val errors = mutableListOf<String>()
+        var nextEpisode = startingEpisode
         val failedUris = mutableListOf<Uri>()
         Thread {
             uris.forEachIndexed { idx, uri ->
@@ -39,6 +40,12 @@ object ImportHelper {
                     val existingMovie = db.byHash(res.hash)
                     if (existingMovie != null) {
                         if (existingMovie.deletedAt > 0) db.restoreFromRecentlyDeleted(existingMovie.id)
+                        if (showId > 0) {
+                            existingMovie.showId = showId
+                            existingMovie.seasonNumber = seasonNumber
+                            existingMovie.episodeNumber = nextEpisode++
+                            db.update(existingMovie)
+                        }
                         dup++
                         if (folderId > 0 && existingMovie.folderId != folderId) {
                             db.setMovieFolder(existingMovie.id, folderId)
@@ -48,7 +55,9 @@ object ImportHelper {
                         val poster = res.postedPath ?: MovieStorage.extractPoster(activity, res.file, res.hash)
                         val imported = Movie(title = title, year = year, posterPath = poster,
                             filePath = res.file.absolutePath, sizeBytes = res.size, hash = res.hash,
-                            sourceUri = uri.toString(), originalDeleted = 0, folderId = folderId)
+                            sourceUri = uri.toString(), originalDeleted = 0, folderId = folderId,
+                            showId = showId, seasonNumber = if (showId > 0) seasonNumber else 0,
+                            episodeNumber = if (showId > 0) nextEpisode++ else 0)
                         val insertedId = db.insert(imported)
                         if (insertedId <= 0L) {
                             throw IllegalStateException("The video was copied, but its library record could not be saved. The original was left untouched; recover the copied file from Cleanup Center.")
