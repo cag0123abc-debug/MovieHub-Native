@@ -308,10 +308,19 @@ class MainActivity : AppCompatActivity() {
                     else {
                         val (title, year) = MovieStorage.guessTitle(res.displayName)
                         val poster = res.postedPath ?: MovieStorage.extractPoster(this, res.file, res.hash)
-                        db.insert(Movie(title = title, year = year, posterPath = poster,
+                        val imported = Movie(title = title, year = year, posterPath = poster,
                             filePath = res.file.absolutePath, sizeBytes = res.size, hash = res.hash,
-                            sourceUri = uri.toString(), originalDeleted = if (res.originalDeleted) 1 else 0))
-                        ok++; if (!res.originalDeleted) keptOriginals++
+                            sourceUri = uri.toString(), originalDeleted = 0)
+                        val insertedId = db.insert(imported)
+                        if (insertedId <= 0L) {
+                            throw IllegalStateException("The video was copied, but MovieHub could not save its library record. The original file was left untouched; recover the copied file from Cleanup Center.")
+                        }
+                        // Delete the source only after the database record is safely committed.
+                        val originalDeleted = MovieStorage.tryDeleteAndVerifyOriginal(this, uri)
+                        imported.originalDeleted = if (originalDeleted) 1 else 0
+                        db.update(imported)
+                        ok++
+                        if (!originalDeleted) keptOriginals++
                     }
                 } catch (e: Throwable) {
                     failed++
