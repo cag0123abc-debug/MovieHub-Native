@@ -123,8 +123,8 @@ object MovieStorage {
     }
 
     /**
-     * Copy -> verify size -> (optional) transcode smaller -> hash -> move into movies/
-     * -> delete original with verification. Throws on copy failure; compression failure falls back to the copy.
+     * Copy -> verify size -> (optional) transcode smaller -> hash -> move into movies/.
+     * The caller must commit the movie row before attempting to delete the original source.
      */
     fun importUri(ctx: Context, uri: Uri, preset: CompressPreset, onProgress: (Int) -> Unit): ImportResult {
         val (disp, expected) = displayName(ctx, uri)
