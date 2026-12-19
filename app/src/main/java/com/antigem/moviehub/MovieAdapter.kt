@@ -12,8 +12,26 @@ class MovieAdapter(
     private val layoutRes: Int,
     private var items: List<Movie>,
     private val onClick: (Movie) -> Unit,
-    private val onLongClick: (Movie) -> Unit = {}
+    private val onLongClick: (Movie) -> Unit = {},
+    private val onSelectionChanged: (Int) -> Unit = {}
 ) : RecyclerView.Adapter<MovieAdapter.VH>() {
+
+    var selectionMode = false
+        private set
+    val selectedIds = mutableSetOf<Long>()
+
+    fun setSelectionMode(on: Boolean) {
+        selectionMode = on
+        if (!on) selectedIds.clear()
+        notifyDataSetChanged()
+        onSelectionChanged(selectedIds.size)
+    }
+    fun clearSelection() { selectedIds.clear(); notifyDataSetChanged(); onSelectionChanged(0) }
+    private fun toggleSelect(m: Movie, pos: Int) {
+        if (!selectedIds.add(m.id)) selectedIds.remove(m.id)
+        notifyItemChanged(pos)
+        onSelectionChanged(selectedIds.size)
+    }
 
     class VH(v: View) : RecyclerView.ViewHolder(v) {
         val poster: ImageView = v.findViewById(R.id.poster)
@@ -29,13 +47,27 @@ class MovieAdapter(
         val m = items[pos]
         val bmp = loadBitmapScaled(m.posterPath)
         if (bmp != null) h.poster.setImageBitmap(bmp) else h.poster.setImageResource(android.R.drawable.ic_menu_gallery)
-        h.title.text = (if (m.watchlist == 1) "☆ " else "") + m.title
-        h.sub.text = listOf(m.year, m.genre).filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { MovieStorage.humanSize(m.sizeBytes) }
+        val prefix = when {
+            selectionMode && selectedIds.contains(m.id) -> "✓ "
+            m.favorite == 1 -> "★ "
+            m.watchlist == 1 -> "☆ "
+            else -> ""
+        }
+        h.title.text = prefix + m.title
+        val metaParts = mutableListOf<String>()
+        if (m.year.isNotBlank()) metaParts.add(m.year)
+        if (m.genre.isNotBlank()) metaParts.add(m.genre)
+        if (m.userRating > 0) metaParts.add("★ ${m.userRating}")
+        h.sub.text = metaParts.joinToString(" · ").ifEmpty { MovieStorage.humanSize(m.sizeBytes) }
+        h.itemView.setBackgroundColor(
+            if (selectionMode && selectedIds.contains(m.id)) 0x338B5CF6 else android.graphics.Color.TRANSPARENT)
         val pct = if (m.durationMs > 0) ((m.posMs * 100) / m.durationMs).toInt().coerceIn(0, 100) else 0
         h.progress.progress = pct
         h.progress.visibility = if (pct in 1..99) View.VISIBLE else View.INVISIBLE
-        h.itemView.setOnClickListener { onClick(m) }
-        h.itemView.setOnLongClickListener { onLongClick(m); true }
+        h.itemView.setOnClickListener { if (selectionMode) toggleSelect(m, pos) else onClick(m) }
+        h.itemView.setOnLongClickListener {
+            if (selectionMode) { toggleSelect(m, pos); true } else { onLongClick(m); true }
+        }
     }
 }
 

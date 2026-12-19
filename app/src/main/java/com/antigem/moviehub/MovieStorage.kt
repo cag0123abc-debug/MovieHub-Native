@@ -259,6 +259,40 @@ object MovieStorage {
         } catch (e: Exception) { 0 }
     }
 
+    fun frameAtFraction(video: File, fraction: Float): Bitmap? {
+        return try {
+            val r = MediaMetadataRetriever()
+            try {
+                r.setDataSource(video.absolutePath)
+                val durMs = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                val timeUs = if (durMs > 0) (durMs * 1000 * fraction.coerceIn(0f, 1f)).toLong() else 1_000_000L
+                r.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            } finally { try { r.release() } catch (e: Exception) {} }
+        } catch (e: Exception) { null }
+    }
+
+    fun extractPosterAtFraction(ctx: Context, video: File, fraction: Float, hash: String): String? {
+        val bmp = frameAtFraction(video, fraction) ?: return null
+        return try {
+            val out = File(postersDir(ctx), "${hash}_custom_${System.currentTimeMillis()}.jpg")
+            FileOutputStream(out).use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+            out.absolutePath
+        } catch (e: Exception) { null }
+    }
+
+    fun estimateCompressedSize(ctx: Context, uri: Uri, preset: CompressPreset): String? {
+        if (preset == CompressPreset.OFF) return null
+        return try {
+            val r = MediaMetadataRetriever()
+            try {
+                r.setDataSource(ctx, uri)
+                val durMs = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                if (durMs <= 0) null
+                else humanSize(durMs / 1000 * (preset.videoBitrate + preset.audioBitrate) / 8)
+            } finally { try { r.release() } catch (e: Exception) {} }
+        } catch (e: Exception) { null }
+    }
+
     fun extractPoster(ctx: Context, video: File, hash: String): String? {
         return try {
             val r = MediaMetadataRetriever()

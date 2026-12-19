@@ -24,6 +24,7 @@ import java.io.File
 class MainActivity : AppCompatActivity() {
     private lateinit var db: MovieDb
     private lateinit var continueAdapter: MovieAdapter
+    private lateinit var recentAdapter: MovieAdapter
     private lateinit var libraryAdapter: MovieAdapter
     private lateinit var continueRv: RecyclerView
     private lateinit var emptyText: TextView
@@ -58,6 +59,9 @@ class MainActivity : AppCompatActivity() {
     private val createBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) exportMetadata(uri)
     }
+    private val pickBackup = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) restoreBackup(uri)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -73,10 +77,23 @@ class MainActivity : AppCompatActivity() {
 
         continueAdapter = MovieAdapter(R.layout.item_continue, emptyList(),
             onClick = { playMovie(it) }, onLongClick = { openDetail(it) })
-        libraryAdapter = MovieAdapter(R.layout.item_movie, emptyList(),
+        recentAdapter = MovieAdapter(R.layout.item_continue, emptyList(),
             onClick = { playMovie(it) }, onLongClick = { openDetail(it) })
+        libraryAdapter = MovieAdapter(R.layout.item_movie, emptyList(),
+            onClick = { playMovie(it) }, onLongClick = { openDetail(it) },
+            onSelectionChanged = { count -> updateBatchBar(count) })
         continueRv.adapter = continueAdapter
         continueRv.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        val recentRv: RecyclerView = findViewById(R.id.recentRv)
+        recentRv.adapter = recentAdapter
+        recentRv.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        findViewById<Button>(R.id.selectBtn).setOnClickListener {
+            libraryAdapter.setSelectionMode(!libraryAdapter.selectionMode)
+        }
+        findViewById<Button>(R.id.batchCancelBtn).setOnClickListener { libraryAdapter.setSelectionMode(false) }
+        findViewById<Button>(R.id.batchWatchlistBtn).setOnClickListener { batchWatchlist() }
+        findViewById<Button>(R.id.batchDeleteBtn).setOnClickListener { batchDelete() }
+        findViewById<Button>(R.id.batchCompressBtn).setOnClickListener { batchCompress() }
         val chipsRv: RecyclerView = findViewById(R.id.chipsRv)
         chipsAdapter = GenreChipAdapter(listOf(""), "") { g -> genreFilter = g; refresh() }
         chipsRv.adapter = chipsAdapter
@@ -185,6 +202,10 @@ class MainActivity : AppCompatActivity() {
         val cont = all.filter { it.posMs > 5000 && (it.durationMs == 0L || it.posMs < it.durationMs * 0.97) }
             .sortedByDescending { it.updatedAt }
         continueAdapter.submit(cont)
+        recentAdapter.submit(all.sortedByDescending { it.addedAt }.take(10))
+        val recentRv: RecyclerView = findViewById(R.id.recentRv)
+        recentRv.visibility = if (all.isEmpty()) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.recentLabel).visibility = recentRv.visibility
         updateHero(cont.firstOrNull() ?: all.firstOrNull())
         continueRv.visibility = if (cont.isEmpty()) View.GONE else View.VISIBLE
         findViewById<View>(R.id.continueLabel).visibility = continueRv.visibility
@@ -230,7 +251,11 @@ class MainActivity : AppCompatActivity() {
         var ok = 0; var dup = 0; var failed = 0; var keptOriginals = 0
         Thread {
             uris.forEachIndexed { idx, uri ->
-                runOnUiThread { status.text = "Importing ${idx + 1}/${uris.size}…" }
+                val est = MovieStorage.estimateCompressedSize(this, uri, preset)
+                runOnUiThread {
+                    status.text = "Importing ${idx + 1}/${uris.size}" +
+                        if (est != null) " · ~$est at ${preset.label}" else "…"
+                }
                 try {
                     val res = MovieStorage.importUri(this, uri, preset) { pct ->
                         runOnUiThread { if (pct >= 0) bar.progress = pct }
@@ -268,11 +293,149 @@ class MainActivity : AppCompatActivity() {
         val free = MovieStorage.freeBytes(this)
         val msg = "Movies in MovieHub: $count\nSpace used: ${MovieStorage.humanSize(total)}" +
             (if (free >= 0) "\nFree space on device: ${MovieStorage.humanSize(free)}" else "")
-        AlertDialog.Builder(this).setTitle("Storage")
-            .setMessage(msg + "\n\nTip: open a movie to delete it and reclaim space.")
-            .setPositiveButton("Export library backup (JSON)") { _, _ -> createBackup.launch("moviehub-backup.json") }
-            .setNeutralButton("Cleanup center") { _, _ -> startActivity(Intent(this, CleanupActivity::class.java)) }
-            .setNegativeButton("Close", null).show()
+        val container = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(48, 24, 48, 8)
+        }
+        container.addView(TextView(this).apply {
+            text = msg + "\n\nTip: open a movie to delete it and reclaim space."
+            setTextColor(0xFF333333.toInt())
+        })
+        fun actionBtn(label: String, action: () -> Unit): Button {
+            val b = Button(this).apply { text = label; isAllCaps = false }
+            b.setOnClickListener { action() }
+            container.addView(b)
+            return b
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("Storage").setView(container)
+            .setNegativeButton("Close", null).create()
+        actionBtn("Export library backup (JSON)") { dialog.dismiss(); createBackup.launch("moviehub-backup.json") }
+        actionBtn("Restore backup (JSON)") { dialog.dismiss(); pickBackup.launch("application/json") }
+        actionBtn("Cleanup center") { dialog.dismiss(); startActivity(Intent(this, CleanupActivity::class.java)) }
+        dialog.show()
+    }
+
+    private fun restoreBackup(uri: Uri) {
+        Thread {
+            var restored = 0; var skipped = 0
+            try {
+                val text = contentResolver.openInputStream(uri)?.bufferedReader()?.readText() ?: ""
+                val arr = JSONArray(text)
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val hash = o.optString("hash")
+                    val existing = if (hash.isNotEmpty()) db.byHash(hash) else null
+                    if (existing != null) {
+                        if (o.has("title")) existing.title = o.optString("title")
+                        if (o.has("synopsis")) existing.synopsis = o.optString("synopsis")
+                        if (o.has("genre")) existing.genre = o.optString("genre")
+                        if (o.has("year")) existing.year = o.optString("year")
+                        if (o.has("posMs")) existing.posMs = o.optLong("posMs")
+                        if (o.has("durationMs")) existing.durationMs = o.optLong("durationMs")
+                        if (o.has("watchlist")) existing.watchlist = o.optInt("watchlist")
+                        if (o.has("favorite")) existing.favorite = o.optInt("favorite")
+                        if (o.has("userRating")) existing.userRating = o.optInt("userRating")
+                        db.update(existing); restored++
+                    } else if (hash.isNotEmpty()) {
+                        val file = MovieStorage.moviesDir(this).listFiles()
+                            ?.firstOrNull { it.name.startsWith(hash) }
+                        if (file != null) {
+                            db.insert(Movie(title = o.optString("title", "Restored movie"),
+                                synopsis = o.optString("synopsis"), genre = o.optString("genre"),
+                                year = o.optString("year"), filePath = file.absolutePath,
+                                sizeBytes = file.length(), hash = hash,
+                                posMs = o.optLong("posMs"), durationMs = o.optLong("durationMs"),
+                                watchlist = o.optInt("watchlist"), favorite = o.optInt("favorite"),
+                                userRating = o.optInt("userRating")))
+                            restored++
+                        } else skipped++
+                    } else skipped++
+                }
+            } catch (e: Exception) { }
+            runOnUiThread {
+                refresh()
+                Toast.makeText(this, "Backup restored: $restored movie(s)" +
+                    if (skipped > 0) ", skipped $skipped (file not found)" else "", Toast.LENGTH_LONG).show()
+            }
+        }.start()
+    }
+
+    private fun updateBatchBar(count: Int) {
+        val bar = findViewById<View>(R.id.batchBar) ?: return
+        bar.visibility = if (libraryAdapter.selectionMode) View.VISIBLE else View.GONE
+        findViewById<TextView>(R.id.batchCount)?.text = "$count selected"
+    }
+
+    private fun selectedMovies(): List<Movie> {
+        val ids = libraryAdapter.selectedIds.toSet()
+        return db.all().filter { it.id in ids }
+    }
+
+    private fun batchWatchlist() {
+        val movies = selectedMovies()
+        if (movies.isEmpty()) return
+        movies.forEach { it.watchlist = 1; db.update(it) }
+        libraryAdapter.setSelectionMode(false)
+        Toast.makeText(this, "Added ${movies.size} to watchlist", Toast.LENGTH_SHORT).show()
+        refresh()
+    }
+
+    private fun batchDelete() {
+        val movies = selectedMovies()
+        if (movies.isEmpty()) return
+        AlertDialog.Builder(this).setTitle("Delete ${movies.size} movie(s)?")
+            .setMessage("This permanently deletes the selected movies from MovieHub and frees their space.")
+            .setPositiveButton("Delete") { _, _ ->
+                Thread {
+                    movies.forEach { m ->
+                        try { java.io.File(m.filePath).delete() } catch (e: Exception) { }
+                        try { m.posterPath?.let { java.io.File(it).delete() } } catch (e: Exception) { }
+                        if (m.originalDeleted == 0 && !m.sourceUri.isNullOrEmpty()) {
+                            try { MovieStorage.tryDeleteAndVerifyOriginal(this, Uri.parse(m.sourceUri)) } catch (e: Exception) { }
+                        }
+                        db.delete(m.id)
+                    }
+                    runOnUiThread {
+                        libraryAdapter.setSelectionMode(false)
+                        Toast.makeText(this, "Deleted", Toast.LENGTH_SHORT).show()
+                        refresh()
+                    }
+                }.start()
+            }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun batchCompress() {
+        val preset = CompressPreset.fromPrefs(this)
+        if (preset == CompressPreset.OFF) {
+            Toast.makeText(this, "Compression preset is Off — choose Compact/Balanced/Quality first", Toast.LENGTH_LONG).show()
+            return
+        }
+        val movies = selectedMovies()
+        if (movies.isEmpty()) return
+        val dialogView = layoutInflater.inflate(R.layout.dialog_progress, null)
+        val status = dialogView.findViewById<TextView>(R.id.status)
+        val bar = dialogView.findViewById<ProgressBar>(R.id.bar)
+        val dialog = AlertDialog.Builder(this).setTitle("Compressing selected (${preset.label})")
+            .setView(dialogView).setCancelable(false).create()
+        dialog.show()
+        Thread {
+            var shrunk = 0; var saved = 0L
+            movies.forEachIndexed { idx, m ->
+                runOnUiThread { status.text = "Compressing ${m.title} (${idx + 1}/${movies.size})…"; bar.progress = 0 }
+                val before = m.sizeBytes
+                val ok = try { MovieStorage.shrinkMovie(this, m, preset) { p -> runOnUiThread { bar.progress = p } } }
+                    catch (e: Exception) { false }
+                if (ok) { db.update(m); shrunk++; saved += (before - m.sizeBytes) }
+            }
+            runOnUiThread {
+                dialog.dismiss()
+                libraryAdapter.setSelectionMode(false)
+                Toast.makeText(this, if (shrunk == 0) "Nothing got smaller."
+                    else "Compressed $shrunk movie(s), saved ${MovieStorage.humanSize(saved)}.", Toast.LENGTH_LONG).show()
+                refresh()
+            }
+        }.start()
     }
 
     private fun exportMetadata(uri: Uri) {
@@ -282,7 +445,7 @@ class MainActivity : AppCompatActivity() {
                 arr.put(JSONObject().apply {
                     put("title", m.title); put("synopsis", m.synopsis); put("genre", m.genre); put("year", m.year)
                     put("hash", m.hash); put("sizeBytes", m.sizeBytes); put("posMs", m.posMs); put("durationMs", m.durationMs)
-                    put("watchlist", m.watchlist)
+                    put("watchlist", m.watchlist); put("favorite", m.favorite); put("userRating", m.userRating)
                 })
             }
             contentResolver.openOutputStream(uri)?.use { it.write(arr.toString(2).toByteArray()) }

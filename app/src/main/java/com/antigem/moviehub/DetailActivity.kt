@@ -34,6 +34,9 @@ class DetailActivity : AppCompatActivity() {
         findViewById<EditText>(R.id.genreInput).setText(m.genre)
         findViewById<EditText>(R.id.synopsisInput).setText(m.synopsis)
         findViewById<CheckBox>(R.id.watchlistCheck).isChecked = m.watchlist == 1
+        findViewById<CheckBox>(R.id.favoriteCheck).isChecked = m.favorite == 1
+        findViewById<android.widget.RatingBar>(R.id.ratingBar).rating = m.userRating.toFloat()
+        findViewById<Button>(R.id.posterBtn).setOnClickListener { showPosterPicker(m) }
 
         findViewById<Button>(R.id.playBtn).setOnClickListener {
             saveFields(quiet = true)
@@ -75,6 +78,54 @@ class DetailActivity : AppCompatActivity() {
         m.genre = findViewById<EditText>(R.id.genreInput).text.toString().trim()
         m.synopsis = findViewById<EditText>(R.id.synopsisInput).text.toString().trim()
         m.watchlist = if (findViewById<CheckBox>(R.id.watchlistCheck).isChecked) 1 else 0
+        m.favorite = if (findViewById<CheckBox>(R.id.favoriteCheck).isChecked) 1 else 0
+        m.userRating = findViewById<android.widget.RatingBar>(R.id.ratingBar).rating.toInt()
         db.update(m)
+    }
+
+    private fun showPosterPicker(m: Movie) {
+        val container = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(48, 24, 48, 8)
+        }
+        val preview = android.widget.ImageView(this).apply {
+            layoutParams = android.widget.LinearLayout.LayoutParams(-1, 520)
+            scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+            setBackgroundColor(0xFF1A2238.toInt())
+        }
+        val seek = android.widget.SeekBar(this).apply { max = 1000; progress = 100 }
+        val hint = TextView(this).apply {
+            text = "Drag to scrub the movie, then Use this frame"
+            setTextColor(0xFF666666.toInt())
+        }
+        container.addView(preview); container.addView(seek); container.addView(hint)
+        var fraction = 0.1f
+        fun loadFrame(f: Float) {
+            val bmp = MovieStorage.frameAtFraction(java.io.File(m.filePath), f)
+            if (bmp != null) preview.setImageBitmap(bmp)
+        }
+        loadFrame(fraction)
+        seek.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: android.widget.SeekBar?, p: Int, fromUser: Boolean) {
+                fraction = p / 1000f
+                if (fromUser) loadFrame(fraction)
+            }
+            override fun onStartTrackingTouch(sb: android.widget.SeekBar?) {}
+            override fun onStopTrackingTouch(sb: android.widget.SeekBar?) {}
+        })
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Choose poster frame")
+            .setView(container)
+            .setPositiveButton("Use this frame") { _, _ ->
+                val path = MovieStorage.extractPosterAtFraction(this, java.io.File(m.filePath), fraction, m.hash)
+                if (path != null) {
+                    m.posterPath = path; db.update(m)
+                    findViewById<android.widget.ImageView>(R.id.poster)
+                        .setImageBitmap(loadBitmapScaled(path, 800, 600))
+                    Toast.makeText(this, "Poster updated", Toast.LENGTH_SHORT).show()
+                } else Toast.makeText(this, "Could not extract frame", Toast.LENGTH_LONG).show()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 }

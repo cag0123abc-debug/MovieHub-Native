@@ -1,25 +1,43 @@
 package com.antigem.moviehub
 
+import android.app.AlertDialog
+import android.app.PictureInPictureParams
+import android.content.res.Configuration
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.Rational
+import android.view.Gravity
 import android.view.View
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.setMargins
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import java.io.File
 
 class PlayerActivity : AppCompatActivity() {
     private var player: ExoPlayer? = null
+    private var playerView: PlayerView? = null
+    private var overlayControls: LinearLayout? = null
+    private var speedBtn: Button? = null
     private lateinit var db: MovieDb
     private var movieId: Long = -1
     private val handler = Handler(Looper.getMainLooper())
     private val saveTick = object : Runnable {
         override fun run() { saveProgress(); handler.postDelayed(this, 5000) }
     }
+    private val speeds = floatArrayOf(1.0f, 1.25f, 1.5f, 2.0f, 0.5f)
+    private var speedIndex = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -28,14 +46,14 @@ class PlayerActivity : AppCompatActivity() {
         val movie = db.byId(movieId) ?: run { finish(); return }
         if (!File(movie.filePath).exists()) { finish(); return }
 
+        val root = FrameLayout(this)
         val view = PlayerView(this).apply {
-            layoutParams = android.widget.FrameLayout.LayoutParams(-1, -1)
+            layoutParams = FrameLayout.LayoutParams(-1, -1)
             useController = true
             setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
         }
-        setContentView(view)
-        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or
-            View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        playerView = view
+        root.addView(view)
 
         val p = ExoPlayer.Builder(this).build()
         player = p
@@ -50,6 +68,124 @@ class PlayerActivity : AppCompatActivity() {
                 }
             }
         })
+
+        // Speed button (top right)
+        val sBtn = Button(this).apply {
+            text = "1.0×"; textAllCaps = false
+            setTextColor(0xFFFFFFFF.toInt())
+            background = resources.getDrawable(R.drawable.bg_ghost_btn, null)
+            layoutParams = FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { setMargins(24) }
+            setOnClickListener { cycleSpeed() }
+        }
+        speedBtn = sBtn
+        root.addView(sBtn)
+
+        // Bottom-center controls: -10s, Tracks, +10s
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutParams = FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = 150 }
+        }
+        fun ctrlBtn(label: String, action: () -> Unit): Button {
+            val b = Button(this@PlayerActivity).apply {
+                text = label; textAllCaps = false
+                setTextColor(0xFFFFFFFF.toInt())
+                background = resources.getDrawable(R.drawable.bg_ghost_btn, null)
+                setOnClickListener { action() }
+            }
+            val lp = LinearLayout.LayoutParams(-2, -2); lp.marginStart = 16; lp.marginEnd = 16
+            b.layoutParams = lp
+            return b
+        }
+        controls.addView(ctrlBtn("-10s") { seekBy(-10_000) })
+        controls.addView(ctrlBtn("Audio / Subs") { showTrackPicker() })
+        controls.addView(ctrlBtn("+10s") { seekBy(10_000) })
+        overlayControls = controls
+        root.addView(controls)
+
+        setContentView(root)
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+    }
+
+    private fun cycleSpeed() {
+        val p = player ?: return
+        speedIndex = (speedIndex + 1) % speeds.size
+        val s = speeds[speedIndex]
+        p.playbackParameters = PlaybackParameters(s)
+        speedBtn?.text = (if (s == 1.0f) "1.0×" else "${s}×")
+    }
+
+    private fun seekBy(ms: Long) {
+        val p = player ?: return
+        val dur = if (p.duration > 0) p.duration else Long.MAX_VALUE
+        p.seekTo((p.currentPosition + ms).coerceIn(0, dur))
+    }
+
+    private fun showTrackPicker() {
+        val p = player ?: return
+        val tracks = p.currentTracks
+        val audioLabels = mutableListOf<String>()
+        val audioChoices = mutableListOf<Pair<Int, Int>>() // groupIdx, trackIdx
+        val textLabels = mutableListOf("Subtitles off")
+        val textChoices = mutableListOf<Pair<Int, Int>?>(null)
+        for (gi in tracks.groups.indices) {
+            val g = tracks.groups[gi]
+            for (ti in 0 until g.length) {
+                val fmt = g.getTrackFormat(ti)
+                val label = fmt.label?.takeIf { it.isNotBlank() }
+                    ?: fmt.language?.takeIf { it.isNotBlank() }?.uppercase()
+                    ?: "Track ${ti + 1}"
+                when (g.type) {
+                    C.TRACK_TYPE_AUDIO -> { audioLabels.add("🎵 $label"); audioChoices.add(gi to ti) }
+                    C.TRACK_TYPE_TEXT -> { textLabels.add("💬 $label"); textChoices.add(gi to ti) }
+                }
+            }
+        }
+        val allLabels = audioLabels + textLabels
+        if (allLabels.isEmpty()) {
+            AlertDialog.Builder(this).setTitle("Tracks").setMessage("No audio/subtitle tracks found.").setPositiveButton("OK", null).show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Audio / Subtitles")
+            .setItems(allLabels.toTypedArray()) { _, which ->
+                val params = p.trackSelectionParameters.buildUpon()
+                if (which < audioChoices.size) {
+                    val (gi, ti) = audioChoices[which]
+                    params.clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                    params.addOverride(TrackSelectionOverride(tracks.groups[gi].mediaTrackGroup, ti))
+                } else {
+                    val choice = textChoices.getOrNull(which - audioChoices.size)
+                    params.clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                    if (choice == null) {
+                        params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                    } else {
+                        params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                        params.addOverride(TrackSelectionOverride(tracks.groups[choice.first].mediaTrackGroup, choice.second))
+                    }
+                }
+                p.trackSelectionParameters = params.build()
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && player != null) {
+            try {
+                enterPictureInPictureMode(
+                    PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build())
+            } catch (e: Exception) { }
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(inPip: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(inPip, newConfig)
+        overlayControls?.visibility = if (inPip) View.GONE else View.VISIBLE
+        speedBtn?.visibility = if (inPip) View.GONE else View.VISIBLE
+        playerView?.useController = !inPip
     }
 
     override fun onStart() { super.onStart(); handler.post(saveTick) }
