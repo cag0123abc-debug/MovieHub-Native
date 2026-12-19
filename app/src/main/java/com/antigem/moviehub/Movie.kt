@@ -24,7 +24,8 @@ data class Movie(
     var originalDeleted: Int = 1,
     var favorite: Int = 0,
     var userRating: Int = 0,
-    var folderId: Long = 0
+    var folderId: Long = 0,
+    var deletedAt: Long = 0
 )
 
 data class Folder(
@@ -34,7 +35,7 @@ data class Folder(
     var createdAt: Long = System.currentTimeMillis()
 )
 
-class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null, 5) {
+class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null, 6) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE movies(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -44,7 +45,7 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
             pos_ms INTEGER DEFAULT 0, duration_ms INTEGER DEFAULT 0, watchlist INTEGER DEFAULT 0,
             source_uri TEXT, original_deleted INTEGER DEFAULT 1,
             favorite INTEGER DEFAULT 0, user_rating INTEGER DEFAULT 0,
-            folder_id INTEGER DEFAULT 0)""")
+            folder_id INTEGER DEFAULT 0, deleted_at INTEGER DEFAULT 0)""")
         db.execSQL("CREATE INDEX idx_hash ON movies(hash)")
         db.execSQL("CREATE TABLE folders(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, type TEXT DEFAULT 'movie', created_at INTEGER)")
     }
@@ -65,6 +66,9 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
             // v4 fresh installs were created without folder_id (bug) - add it now
             try { db.execSQL("ALTER TABLE movies ADD COLUMN folder_id INTEGER DEFAULT 0") } catch (e: Exception) { }
         }
+        if (old < 6) {
+            try { db.execSQL("ALTER TABLE movies ADD COLUMN deleted_at INTEGER DEFAULT 0") } catch (e: Exception) { }
+        }
     }
 
     private fun Movie.toValues() = ContentValues().apply {
@@ -74,6 +78,7 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
         put("pos_ms", posMs); put("duration_ms", durationMs); put("watchlist", watchlist)
         put("source_uri", sourceUri); put("original_deleted", originalDeleted)
         put("favorite", favorite); put("user_rating", userRating); put("folder_id", folderId)
+        put("deleted_at", deletedAt)
     }
     fun insert(m: Movie): Long {
         val id = writableDatabase.insertWithOnConflict("movies", null, m.toValues(), SQLiteDatabase.CONFLICT_IGNORE)
@@ -91,11 +96,21 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
         writableDatabase.update("movies", v, "id=?", arrayOf(id.toString()))
     }
     fun delete(id: Long) { writableDatabase.delete("movies", "id=?", arrayOf(id.toString())) }
+    fun moveToRecentlyDeleted(id: Long) {
+        val v = ContentValues().apply { put("deleted_at", System.currentTimeMillis()) }
+        writableDatabase.update("movies", v, "id=?", arrayOf(id.toString()))
+    }
+    fun restoreFromRecentlyDeleted(id: Long) {
+        val v = ContentValues().apply { put("deleted_at", 0L) }
+        writableDatabase.update("movies", v, "id=?", arrayOf(id.toString()))
+    }
+    fun recentlyDeleted(): List<Movie> = all(includeDeleted = true).filter { it.deletedAt > 0 }
     fun byId(id: Long): Movie? = all().firstOrNull { it.id == id }
     fun byHash(hash: String): Movie? = all().firstOrNull { it.hash == hash && hash.isNotEmpty() }
-    fun all(): List<Movie> {
+    fun all(includeDeleted: Boolean = false): List<Movie> {
         val list = mutableListOf<Movie>(); val db = readableDatabase
-        db.query("movies", null, null, null, null, null, "added_at DESC").use { c ->
+        val selection = if (includeDeleted) null else "deleted_at=0"
+        db.query("movies", null, selection, null, null, null, "added_at DESC").use { c ->
             while (c.moveToNext()) {
                 list.add(Movie(
                     id = c.getLong(0), title = c.getString(1) ?: "", synopsis = c.getString(2) ?: "",
@@ -108,7 +123,8 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
                     originalDeleted = if (c.columnCount > 15) c.getInt(15) else 1,
                     favorite = if (c.columnCount > 16) c.getInt(16) else 0,
                     userRating = if (c.columnCount > 17) c.getInt(17) else 0,
-                    folderId = if (c.columnCount > 18) c.getLong(18) else 0L
+                    folderId = if (c.columnCount > 18) c.getLong(18) else 0L,
+                    deletedAt = if (c.columnCount > 19) c.getLong(19) else 0L
                 ))
             }
         }
