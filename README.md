@@ -73,7 +73,7 @@ This phase combines the former Phase 4 and Phase 5.
 - Notes and history remain on the device and are not included in existing backup archives yet.
 
 ### Branding
-- The supplied MovieHub logo has been upscaled to 4608 × 2592. Launcher and in-app image integration remains a final asset task.
+- MovieHub branding is applied to the launcher icon and main app header using a native vector mark. The supplied 4608 × 2592 artwork remains the intended full-resolution banner asset and has not yet been embedded as a raster resource.
 ## Build
 GitHub Actions builds `app-debug.apk` on push (Java 17, Gradle 8.9). Download the artifact from the workflow run and install it.
 
