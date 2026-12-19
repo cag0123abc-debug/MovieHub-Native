@@ -164,6 +164,9 @@ object MovieStorage {
         val dest = File(moviesDir(ctx), "$hash.$workingExt")
         if (dest.exists()) {
             working.delete()
+            if (sha256(dest) != hash) {
+                throw IllegalStateException("A file at this movie's storage path failed its integrity check. The source was left untouched; review Cleanup Center before retrying.")
+            }
             return ImportResult(dest, hash, null, dest.length(), disp, false, true)
         }
         if (!working.renameTo(dest)) { working.copyTo(dest, overwrite = true); working.delete() }
