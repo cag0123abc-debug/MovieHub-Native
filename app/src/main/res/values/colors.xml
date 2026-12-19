@@ -9,4 +9,5 @@
     <color name="textPrimary">#FFFFFF</color>
     <color name="textSecondary">#9AA3B8</color>
     <color name="chipUnselected">#1C2438</color>
+    <color name="ic_launcher_background">#2B4467</color>
 </resources>
