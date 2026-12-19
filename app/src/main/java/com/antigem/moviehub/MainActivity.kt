@@ -17,6 +17,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import org.json.JSONArray
 import java.io.File
 
 class MainActivity : AppCompatActivity() {
@@ -384,7 +385,7 @@ class MainActivity : AppCompatActivity() {
         val dialog = AlertDialog.Builder(this).setTitle("Storage").setView(container)
             .setNegativeButton("Close", null).create()
         actionBtn("Export full library backup (.zip)") { dialog.dismiss(); createBackup.launch("MovieHub-library-backup.zip") }
-        actionBtn("Restore library backup (.zip)") { dialog.dismiss(); pickBackup.launch(arrayOf("application/zip", "application/x-zip-compressed")) }
+        actionBtn("Restore library backup (.zip)") { dialog.dismiss(); pickBackup.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/json", "application/octet-stream")) }
         actionBtn("Recently Deleted") { dialog.dismiss(); startActivity(Intent(this, TrashActivity::class.java)) }
         actionBtn("Cleanup center") { dialog.dismiss(); startActivity(Intent(this, CleanupActivity::class.java)) }
         dialog.show()
@@ -418,6 +419,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun restoreLibraryBackup(uri: Uri) {
+        val selectedName = MovieStorage.displayName(this, uri).first.lowercase()
+        val selectedMime = contentResolver.getType(uri)?.lowercase() ?: ""
+        if (selectedName.endsWith(".json") || selectedMime.contains("json")) {
+            restoreLegacyMetadata(uri)
+            return
+        }
         AlertDialog.Builder(this).setTitle("Restore library backup?")
             .setMessage("MovieHub will merge the backup into your current library. Existing movies will not be deleted or overwritten. Matching movies will have their saved details and viewing progress updated.")
             .setPositiveButton("Restore") { _, _ ->
@@ -441,6 +448,69 @@ class MainActivity : AppCompatActivity() {
                             dialog.dismiss()
                             AlertDialog.Builder(this).setTitle("Restore failed")
                                 .setMessage(e.message ?: "The backup could not be restored.")
+                                .setPositiveButton("OK", null).show()
+                        }
+                    }
+                }.start()
+            }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun restoreLegacyMetadata(uri: Uri) {
+        AlertDialog.Builder(this).setTitle("Restore older metadata backup?")
+            .setMessage("This is a legacy JSON backup. It restores saved details and viewing progress for movie files that are already present on this device; it does not contain the video files or posters.")
+            .setPositiveButton("Restore metadata") { _, _ ->
+                Thread {
+                    var restored = 0
+                    var skipped = 0
+                    try {
+                        val raw = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                            ?: throw IllegalStateException("Could not open the selected backup")
+                        val array = JSONArray(raw)
+                        for (i in 0 until array.length()) {
+                            val item = array.optJSONObject(i) ?: continue
+                            val hash = item.optString("hash")
+                            if (hash.isBlank()) { skipped++; continue }
+                            val existing = db.byHash(hash)
+                            if (existing != null) {
+                                if (item.has("title")) existing.title = item.optString("title")
+                                if (item.has("synopsis")) existing.synopsis = item.optString("synopsis")
+                                if (item.has("genre")) existing.genre = item.optString("genre")
+                                if (item.has("year")) existing.year = item.optString("year")
+                                if (item.has("posMs")) existing.posMs = item.optLong("posMs")
+                                if (item.has("durationMs")) existing.durationMs = item.optLong("durationMs")
+                                if (item.has("watchlist")) existing.watchlist = item.optInt("watchlist")
+                                if (item.has("favorite")) existing.favorite = item.optInt("favorite")
+                                if (item.has("userRating")) existing.userRating = item.optInt("userRating")
+                                db.update(existing)
+                                restored++
+                            } else {
+                                val file = MovieStorage.moviesDir(this).listFiles()
+                                    ?.firstOrNull { it.name.startsWith(hash) && it.isFile }
+                                if (file == null) skipped++
+                                else {
+                                    val poster = MovieStorage.extractPoster(this, file, hash)
+                                    val inserted = db.insert(Movie(
+                                        title = item.optString("title", "Restored movie"),
+                                        synopsis = item.optString("synopsis"), genre = item.optString("genre"),
+                                        year = item.optString("year"), posterPath = poster,
+                                        filePath = file.absolutePath, sizeBytes = file.length(), hash = hash,
+                                        posMs = item.optLong("posMs"), durationMs = item.optLong("durationMs"),
+                                        watchlist = item.optInt("watchlist"), favorite = item.optInt("favorite"),
+                                        userRating = item.optInt("userRating"), originalDeleted = 1
+                                    ))
+                                    if (inserted > 0) restored++ else skipped++
+                                }
+                            }
+                        }
+                        runOnUiThread {
+                            refresh()
+                            Toast.makeText(this, "Legacy backup restored: $restored movie(s), $skipped skipped", Toast.LENGTH_LONG).show()
+                        }
+                    } catch (e: Exception) {
+                        runOnUiThread {
+                            AlertDialog.Builder(this).setTitle("Metadata restore failed")
+                                .setMessage(e.message ?: "The JSON backup could not be read.")
                                 .setPositiveButton("OK", null).show()
                         }
                     }
