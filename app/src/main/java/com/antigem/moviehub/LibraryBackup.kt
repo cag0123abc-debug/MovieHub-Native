@@ -21,7 +21,7 @@ object LibraryBackup {
     data class Result(val movies: Int, val bytes: Long)
 
     fun export(context: Context, db: MovieDb, target: Uri, progress: (String) -> Unit): Result {
-        val movies = db.all()
+        val movies = db.all(includeDeleted = true)
         val folders = db.folders()
         val manifest = JSONObject().put("format", "moviehub-library").put("version", 1)
             .put("createdAt", System.currentTimeMillis())
@@ -51,7 +51,7 @@ object LibraryBackup {
                 put("updatedAt", movie.updatedAt); put("posMs", movie.posMs)
                 put("durationMs", movie.durationMs); put("watchlist", movie.watchlist)
                 put("favorite", movie.favorite); put("userRating", movie.userRating)
-                put("folderId", movie.folderId); put("videoEntry", videoEntry)
+                put("folderId", movie.folderId); put("deletedAt", movie.deletedAt); put("videoEntry", videoEntry)
                 put("posterEntry", posterEntry ?: JSONObject.NULL)
             })
         }
@@ -214,7 +214,7 @@ object LibraryBackup {
                         posMs = item.optLong("posMs"), durationMs = item.optLong("durationMs"),
                         watchlist = item.optInt("watchlist"), favorite = item.optInt("favorite"),
                         userRating = item.optInt("userRating"), folderId = folderId,
-                        sourceUri = null, originalDeleted = 1
+                        sourceUri = null, originalDeleted = 1, deletedAt = item.optLong("deletedAt")
                     ))
                     if (inserted > 0) restored++
                 }
