@@ -19,7 +19,8 @@ object ImportHelper {
         val dialogView = activity.layoutInflater.inflate(R.layout.dialog_progress, null)
         val status = dialogView.findViewById<TextView>(R.id.status)
         val bar = dialogView.findViewById<ProgressBar>(R.id.bar)
-        val dialog = AlertDialog.Builder(activity).setTitle("Importing into folder")
+        val dialogTitle = if (showId > 0) "Importing episodes into ${db.show(showId)?.title ?: "TV show"}" else "Importing into folder"
+        val dialog = AlertDialog.Builder(activity).setTitle(dialogTitle)
             .setView(dialogView).setCancelable(false).create()
         dialog.show()
         var ok = 0; var dup = 0; var failed = 0; var kept = 0
