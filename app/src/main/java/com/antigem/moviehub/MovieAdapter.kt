@@ -55,6 +55,7 @@ class MovieAdapter(
         }
         h.title.text = prefix + m.title
         val metaParts = mutableListOf<String>()
+        if (m.showId > 0 && m.seasonNumber > 0 && m.episodeNumber > 0) metaParts.add("S%02dE%02d".format(m.seasonNumber, m.episodeNumber))
         if (m.year.isNotBlank()) metaParts.add(m.year)
         if (m.genre.isNotBlank()) metaParts.add(m.genre)
         if (m.userRating > 0) metaParts.add("★ ${m.userRating}")
