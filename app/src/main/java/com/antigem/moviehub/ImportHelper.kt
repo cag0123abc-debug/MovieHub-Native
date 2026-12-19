@@ -24,6 +24,7 @@ object ImportHelper {
         dialog.show()
         var ok = 0; var dup = 0; var failed = 0; var kept = 0
         val errors = mutableListOf<String>()
+        val failedUris = mutableListOf<Uri>()
         Thread {
             uris.forEachIndexed { idx, uri ->
                 try {
@@ -60,6 +61,7 @@ object ImportHelper {
                     }
                 } catch (e: Throwable) {
                     failed++
+                    synchronized(failedUris) { failedUris.add(uri) }
                     val detail = "${e.javaClass.simpleName}: ${e.message ?: "no message"}"
                     synchronized(errors) { errors.add(detail) }
                     activity.runOnUiThread { status.text = "Error: $detail" }
@@ -79,7 +81,11 @@ object ImportHelper {
                     AlertDialog.Builder(activity)
                         .setTitle("Import had problems")
                         .setMessage(full)
-                        .setPositiveButton("OK", null)
+                        .setPositiveButton("Retry failed (${failedUris.size})") { _, _ ->
+                            val retry = synchronized(failedUris) { failedUris.toList() }
+                            if (retry.isNotEmpty()) importIntoFolder(activity, db, retry, folderId, onDone)
+                        }
+                        .setNegativeButton("Close", null)
                         .show()
                 } else {
                     Toast.makeText(activity, msg, Toast.LENGTH_LONG).show()
