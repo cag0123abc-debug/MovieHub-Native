@@ -145,9 +145,12 @@ class StartupSmokeTest {
         val db = MovieDb(context)
         val movieId = db.insert(Movie(title = "Ghost", filePath = "/nonexistent/gone.mp4",
             hash = "hash-ghost", sizeBytes = 10L))
+        // Activity finishes itself in onCreate; reaching DESTROYED without an
+        // exception from launch() proves graceful handling (onActivity would
+        // race the destroy and throw by design).
         ActivityScenario.launch<PlayerActivity>(
             android.content.Intent(context, PlayerActivity::class.java).putExtra("id", movieId)
-        ).use { s -> s.onActivity { assertTrue(it.isFinishing) } }
+        ).use { s -> assertEquals(androidx.lifecycle.Lifecycle.State.DESTROYED, s.state) }
     }
 
     /** Recreates database schemas exactly as older builds shipped them. */
