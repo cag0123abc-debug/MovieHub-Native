@@ -46,11 +46,17 @@ object ImportHelper {
                     } else {
                         val (title, year) = MovieStorage.guessTitle(res.displayName)
                         val poster = res.postedPath ?: MovieStorage.extractPoster(activity, res.file, res.hash)
-                        db.insert(Movie(title = title, year = year, posterPath = poster,
+                        val imported = Movie(title = title, year = year, posterPath = poster,
                             filePath = res.file.absolutePath, sizeBytes = res.size, hash = res.hash,
-                            sourceUri = uri.toString(), originalDeleted = if (res.originalDeleted) 1 else 0,
-                            folderId = folderId))
-                        ok++; if (!res.originalDeleted) kept++
+                            sourceUri = uri.toString(), originalDeleted = 0, folderId = folderId)
+                        val insertedId = db.insert(imported)
+                        if (insertedId <= 0L) {
+                            throw IllegalStateException("The video was copied, but its library record could not be saved. The original was left untouched; recover the copied file from Cleanup Center.")
+                        }
+                        val originalDeleted = MovieStorage.tryDeleteAndVerifyOriginal(activity, uri)
+                        imported.originalDeleted = if (originalDeleted) 1 else 0
+                        db.update(imported)
+                        ok++; if (!originalDeleted) kept++
                     }
                 } catch (e: Throwable) {
                     failed++
