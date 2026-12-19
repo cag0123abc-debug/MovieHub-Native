@@ -66,10 +66,10 @@ class StartupSmokeTest {
     }
 
     /** Recreates database schemas exactly as older builds shipped them. */
-    private class LegacyDb(context: Context, version: Int) :
-        SQLiteOpenHelper(context, "moviehub.db", null, version) {
+    private class LegacyDb(context: Context, private val legacyVersion: Int) :
+        SQLiteOpenHelper(context, "moviehub.db", null, legacyVersion) {
         override fun onCreate(db: SQLiteDatabase) {
-            if (version >= 9) {
+            if (legacyVersion >= 9) {
                 db.execSQL("""CREATE TABLE movies(
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     title TEXT, synopsis TEXT DEFAULT '', genre TEXT DEFAULT '', year TEXT DEFAULT '',

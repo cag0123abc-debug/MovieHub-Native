@@ -197,8 +197,8 @@ class MainActivity : AppCompatActivity() {
         }
         val nameInput = android.widget.EditText(this).apply { hint = "Folder name (e.g. MARVEL)" }
         val radioGroup = android.widget.RadioGroup(this)
-        val movieRadio = android.widget.RadioButton(this).apply { text = "🎬 Movies folder"; id = 1 }
-        val shortRadio = android.widget.RadioButton(this).apply { text = "⚡ Shorts folder (vertical swipe feed)"; id = 2 }
+        val movieRadio = android.widget.RadioButton(this).apply { text = "🎬 Movies folder"; id = android.view.View.generateViewId() }
+        val shortRadio = android.widget.RadioButton(this).apply { text = "⚡ Shorts folder (vertical swipe feed)"; id = android.view.View.generateViewId() }
         radioGroup.addView(movieRadio); radioGroup.addView(shortRadio)
         movieRadio.isChecked = true
         container.addView(nameInput); container.addView(radioGroup)
