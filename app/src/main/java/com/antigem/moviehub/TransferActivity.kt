@@ -26,6 +26,7 @@ class TransferActivity : Activity() {
     private lateinit var startButton: Button
     private val port = 8765
     private var pin = ""
+    @Volatile private var failedPins = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -76,7 +77,8 @@ class TransferActivity : Activity() {
 
     private fun startReceiver() {
         try {
-            pin = (100000 + SecureRandom().nextInt(900000)).toString()
+            pin = (10000000 + SecureRandom().nextInt(90000000)).toString()
+            failedPins = 0
             val socket = ServerSocket(port)
             socket.soTimeout = 1000
             server = socket
@@ -142,7 +144,12 @@ class TransferActivity : Activity() {
             val split = it.indexOf(':')
             if (split <= 0) null else it.substring(0, split).trim().lowercase() to it.substring(split + 1).trim()
         }.toMap()
-        if (map["x-moviehub-pin"] != pin) { respond(output, 403, "Incorrect PIN"); return }
+        if (map["x-moviehub-pin"] != pin) {
+            failedPins++
+            respond(output, 403, "Incorrect PIN")
+            if (failedPins >= 5) runOnUiThread { stopReceiver(); status.text = "Receiver stopped after too many incorrect PIN attempts. Start it again to create a new PIN." }
+            return
+        }
         val length = map["content-length"]?.toLongOrNull()
         if (length == null || length <= 0L || length > 50L * 1024L * 1024L * 1024L) {
             respond(output, 400, "Invalid file size"); return
