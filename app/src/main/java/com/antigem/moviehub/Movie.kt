@@ -67,7 +67,7 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
             try { db.execSQL("ALTER TABLE movies ADD COLUMN folder_id INTEGER DEFAULT 0") } catch (e: Exception) { }
         }
         if (old < 6) {
-            try { db.execSQL("ALTER TABLE movies ADD COLUMN deleted_at INTEGER DEFAULT 0") } catch (e: Exception) { }
+            db.execSQL("ALTER TABLE movies ADD COLUMN deleted_at INTEGER DEFAULT 0")
         }
     }
 
