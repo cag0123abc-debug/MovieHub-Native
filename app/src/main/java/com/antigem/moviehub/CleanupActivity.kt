@@ -37,7 +37,7 @@ class CleanupAdapter(
         h.sub.text = item.sub
         h.btn.text = item.action
         h.btn.setOnClickListener { onAction(item) }
-        h.itemView.setOnClickListener { if (item.kind != "missing") onOpen(item.movie) }
+        h.itemView.setOnClickListener { if (item.kind != "missing" && item.kind != "orphan") onOpen(item.movie) }
     }
 }
 
@@ -78,6 +78,14 @@ class CleanupActivity : AppCompatActivity() {
                 "The movie file is gone from app storage. Remove this library entry.",
                 "Remove entry", m))
         }
+        val indexedPaths = all.map { File(it.filePath).absolutePath }.toSet()
+        MovieStorage.moviesDir(this).listFiles()?.filter { it.isFile && it.absolutePath !in indexedPaths }
+            ?.forEach { file ->
+                items.add(CleanupItem("orphan", "Unlisted video: ${file.name}",
+                    "${MovieStorage.humanSize(file.length())} — a completed video copy exists in MovieHub storage but has no library record. Recover it instead of losing it.",
+                    "Recover", Movie(title = file.nameWithoutExtension, filePath = file.absolutePath,
+                        sizeBytes = file.length(), hash = file.nameWithoutExtension)))
+            }
         val byTitle = all.groupBy { it.title.lowercase().replace(Regex("[^a-z0-9]"), "") }
             .filter { it.key.isNotEmpty() && it.value.size > 1 }
         byTitle.values.forEach { group ->
@@ -121,6 +129,39 @@ class CleanupActivity : AppCompatActivity() {
                 AlertDialog.Builder(this).setTitle("Remove entry?")
                     .setMessage("'${m.title}' has no file. Remove its library entry?")
                     .setPositiveButton("Remove") { _, _ -> db.delete(m.id); refresh() }
+                    .setNegativeButton("Cancel", null).show()
+            }
+            "orphan" -> {
+                AlertDialog.Builder(this).setTitle("Recover imported video?")
+                    .setMessage("MovieHub found a video file that is not linked to a library entry. It will be verified and added without deleting any original outside MovieHub.")
+                    .setPositiveButton("Recover") { _, _ ->
+                        Thread {
+                            try {
+                                val file = File(m.filePath)
+                                if (!file.isFile) throw IllegalStateException("The video file is no longer available")
+                                val hash = MovieStorage.hashFile(file)
+                                if (db.byHash(hash) != null) {
+                                    throw IllegalStateException("A movie with the same video content is already in your library. No file was changed.")
+                                }
+                                val poster = MovieStorage.extractPoster(this, file, hash)
+                                val recovered = Movie(title = m.title.ifBlank { "Recovered movie" },
+                                    posterPath = poster, filePath = file.absolutePath, sizeBytes = file.length(), hash = hash,
+                                    originalDeleted = 1, sourceUri = null)
+                                val id = db.insert(recovered)
+                                if (id <= 0L) throw IllegalStateException("Could not create the library entry")
+                                runOnUiThread {
+                                    Toast.makeText(this, "Video recovered to your library", Toast.LENGTH_LONG).show()
+                                    refresh()
+                                }
+                            } catch (e: Exception) {
+                                runOnUiThread {
+                                    AlertDialog.Builder(this).setTitle("Recovery failed")
+                                        .setMessage(e.message ?: "Could not recover this video")
+                                        .setPositiveButton("OK", null).show()
+                                }
+                            }
+                        }.start()
+                    }
                     .setNegativeButton("Cancel", null).show()
             }
             else -> startActivity(Intent(this, DetailActivity::class.java).putExtra("id", m.id))
