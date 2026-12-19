@@ -50,6 +50,30 @@ This phase begins only after Phase 3 passes its build and regression checks.
 ### Branding
 - Integrate the updated MovieHub logo across the Android launcher icon and in-app branding.
 
+## Final phase — Personal Features & Connectivity
+
+This phase combines the former Phase 4 and Phase 5.
+
+### Personal features
+- Viewing history records playback sessions and watched time locally.
+- Viewing stats show all-time sessions, completed sessions, watched time, and a current-year recap.
+- Movie and episode detail screens support private, device-local notes.
+- Home customization lets the user show or hide the featured title, genre filters, folders, Continue Watching, and Recently Added sections.
+
+### Connectivity
+- Local network transfer starts only when the user opens the transfer screen and starts the receiver.
+- A temporary eight-digit PIN protects uploads; five incorrect attempts stop the receiver.
+- Another device on the same Wi-Fi network can open the displayed address and upload a video through its browser.
+- Transfers are stored in MovieHub private storage and SHA-256 checked for duplicates.
+- Optional OMDb lookup requires the user to provide an API key and confirm the lookup; only the title is sent, never the video.
+- Online lookup is optional; the library and player continue to work offline.
+
+### Data safety
+- Database migration version 9 adds viewing history and notes tables without replacing existing movies, shows, episodes, or media files.
+- Notes and history remain on the device and are not included in existing backup archives yet.
+
+### Branding
+- The supplied MovieHub logo has been upscaled to 4608 × 2592. Launcher and in-app image integration remains a final asset task.
 ## Build
 GitHub Actions builds `app-debug.apk` on push (Java 17, Gradle 8.9). Download the artifact from the workflow run and install it.
 
