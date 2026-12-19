@@ -94,6 +94,7 @@ object LibraryBackup {
         try {
             var manifest: JSONObject? = null
             var expanded = 0L
+            val initialFreeBytes = MovieStorage.freeBytes(context)
             context.contentResolver.openInputStream(source)?.use { raw ->
                 ZipInputStream(raw.buffered()).use { zip ->
                     while (true) {
@@ -121,6 +122,9 @@ object LibraryBackup {
                                     expanded += n
                                     if (expanded > 200L * 1024 * 1024 * 1024) {
                                         throw IllegalStateException("Backup expands beyond the 200 GB safety limit")
+                                    }
+                                    if (initialFreeBytes >= 0 && expanded > (initialFreeBytes - 64L * 1024 * 1024).coerceAtLeast(0L)) {
+                                        throw IllegalStateException("Not enough free device storage to safely stage this backup. Free some space and try again.")
                                     }
                                     dest.write(buffer, 0, n)
                                 }
@@ -159,9 +163,15 @@ object LibraryBackup {
                 progress("Restoring ${i + 1}/${movieArray.length()}: ${item.optString("title")}")
                 val ext = stagedVideo.extension.ifBlank { "mp4" }
                 val dest = File(MovieStorage.moviesDir(context), "$hash.$ext")
-                if (!dest.exists()) {
-                    stagedVideo.copyTo(dest)
+                val existing = db.byHash(hash)
+                val existingVideo = existing?.let { File(it.filePath) }?.takeIf { it.isFile }
+                if (existingVideo == null && !dest.exists()) {
+                    if (!stagedVideo.renameTo(dest)) stagedVideo.copyTo(dest)
                     restoredBytes += dest.length()
+                }
+                val finalVideo = existingVideo ?: dest
+                if (!finalVideo.isFile || sha256(finalVideo) != hash) {
+                    throw IllegalStateException("A restored video failed its integrity check: ${item.optString("title")}")
                 }
                 val posterEntry = item.optString("posterEntry").takeIf { it.isNotBlank() && it != "null" }
                 val stagedPoster = posterEntry?.let { File(staging, it) }?.takeIf { it.isFile }
@@ -183,6 +193,10 @@ object LibraryBackup {
                     existing.watchlist = item.optInt("watchlist", existing.watchlist)
                     existing.favorite = item.optInt("favorite", existing.favorite)
                     existing.userRating = item.optInt("userRating", existing.userRating)
+                    if (existingVideo == null) {
+                        existing.filePath = finalVideo.absolutePath
+                        existing.sizeBytes = finalVideo.length()
+                    }
                     if (folderId > 0) existing.folderId = folderId
                     if (posterDest != null) existing.posterPath = posterDest.absolutePath
                     db.update(existing)
@@ -191,7 +205,7 @@ object LibraryBackup {
                         title = item.optString("title", "Restored movie"),
                         synopsis = item.optString("synopsis"), genre = item.optString("genre"),
                         year = item.optString("year"), posterPath = posterDest?.absolutePath,
-                        filePath = dest.absolutePath, sizeBytes = dest.length(), hash = hash,
+                        filePath = finalVideo.absolutePath, sizeBytes = finalVideo.length(), hash = hash,
                         addedAt = item.optLong("addedAt", System.currentTimeMillis()),
                         updatedAt = item.optLong("updatedAt", System.currentTimeMillis()),
                         posMs = item.optLong("posMs"), durationMs = item.optLong("durationMs"),
