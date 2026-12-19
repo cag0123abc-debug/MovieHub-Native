@@ -67,15 +67,18 @@ class ShowDetailActivity : AppCompatActivity() {
     }
 
     private fun askEpisodeNumbering(uris: List<android.net.Uri>) {
+        val existingEpisodes = db.episodesInShow(showId)
+        val defaultSeason = (existingEpisodes.maxOfOrNull { it.seasonNumber } ?: 1).coerceAtLeast(1)
+        val nextForSeason = (existingEpisodes.filter { it.seasonNumber == defaultSeason }.maxOfOrNull { it.episodeNumber } ?: 0) + 1
         val seasonInput = EditText(this).apply {
             hint = "Season number"
             inputType = InputType.TYPE_CLASS_NUMBER
-            setText("1")
+            setText(defaultSeason.toString())
         }
         val episodeInput = EditText(this).apply {
             hint = "First episode number"
             inputType = InputType.TYPE_CLASS_NUMBER
-            setText("1")
+            setText(nextForSeason.toString())
         }
         val layout = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
