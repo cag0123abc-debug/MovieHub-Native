@@ -408,7 +408,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 runOnUiThread {
                     dialog.dismiss()
-                    Toast.makeText(this, "Backup complete: ${result.movies} movies, ${MovieStorage.humanSize(result.bytes)} of media", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "Backup complete: ${result.movies} videos, ${MovieStorage.humanSize(result.bytes)} of media", Toast.LENGTH_LONG).show()
                 }
             } catch (e: Exception) {
                 runOnUiThread {
@@ -429,7 +429,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         AlertDialog.Builder(this).setTitle("Restore library backup?")
-            .setMessage("MovieHub will merge the backup into your current library. Existing movies will not be deleted or overwritten. Matching movies will have their saved details and viewing progress updated.")
+            .setMessage("MovieHub will merge movies, TV shows, episodes, and viewing progress into your current library. Existing video files will not be deleted or overwritten. Matching records will have their saved details updated.")
             .setPositiveButton("Restore") { _, _ ->
                 val dialogView = layoutInflater.inflate(R.layout.dialog_progress, null)
                 val status = dialogView.findViewById<TextView>(R.id.status)
@@ -444,7 +444,7 @@ class MainActivity : AppCompatActivity() {
                         }
                         runOnUiThread {
                             dialog.dismiss(); refresh()
-                            Toast.makeText(this, "Restore complete: ${result.movies} new movies added; ${MovieStorage.humanSize(result.bytes)} copied", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this, "Restore complete: ${result.movies} new video(s) added; TV show and episode details merged; ${MovieStorage.humanSize(result.bytes)} copied", Toast.LENGTH_LONG).show()
                         }
                     } catch (e: Exception) {
                         runOnUiThread {
