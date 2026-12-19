@@ -64,6 +64,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installCrashLogger()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         db = MovieDb(this)
@@ -171,6 +172,21 @@ class MainActivity : AppCompatActivity() {
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) { query = s?.toString()?.trim()?.lowercase() ?: ""; refresh() }
             override fun afterTextChanged(s: Editable?) {}
         })
+    }
+
+    private fun installCrashLogger() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            try {
+                val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
+                    .format(java.util.Date())
+                val log = "=== $stamp (${thread.name}) ===\n" +
+                    android.util.Log.getStackTraceString(error) + "\n"
+                try { getExternalFilesDir(null)?.let { java.io.File(it, "crash.log").appendText(log) } } catch (e: Throwable) { }
+                try { java.io.File(filesDir, "crash.log").appendText(log) } catch (e: Throwable) { }
+            } catch (e: Throwable) { }
+            previous?.uncaughtException(thread, error)
+        }
     }
 
     override fun onResume() {
