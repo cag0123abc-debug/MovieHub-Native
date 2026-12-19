@@ -250,7 +250,7 @@ class MainActivity : AppCompatActivity() {
         val recentRv: RecyclerView = findViewById(R.id.recentRv)
         recentRv.visibility = if (recentMovies.isEmpty()) View.GONE else View.VISIBLE
         findViewById<View>(R.id.recentLabel).visibility = recentRv.visibility
-        updateHero(cont.firstOrNull() ?: all.firstOrNull())
+        updateHero(cont.firstOrNull() ?: movieItems.firstOrNull())
         continueRv.visibility = if (cont.isEmpty()) View.GONE else View.VISIBLE
         findViewById<View>(R.id.continueLabel).visibility = continueRv.visibility
         emptyText.visibility = if (movieItems.isEmpty()) View.VISIBLE else View.GONE
