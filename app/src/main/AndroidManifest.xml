@@ -19,6 +19,7 @@
         </activity>
         <activity android:name=".DetailActivity" android:exported="false"/>
         <activity android:name=".CleanupActivity" android:exported="false"/>
+        <activity android:name=".TrashActivity" android:exported="false"/>
         <activity android:name=".FolderActivity" android:exported="false"/>
         <activity android:name=".ShortsActivity" android:exported="false" android:screenOrientation="portrait" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|keyboardHidden"/>
         <activity android:name=".PlayerActivity" android:exported="false" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|keyboardHidden" android:screenOrientation="sensor" android:supportsPictureInPicture="true"/>
