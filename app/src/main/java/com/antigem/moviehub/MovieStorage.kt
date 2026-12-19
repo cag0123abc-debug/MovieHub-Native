@@ -226,7 +226,7 @@ object MovieStorage {
     }
 
     /** Re-encode an already-imported movie in place. Keeps the result only if smaller. Returns true if shrunk. */
-    fun shrinkMovie(ctx: Context, m: Movie, preset: CompressPreset, onProgress: (Int) -> Unit): Boolean {
+    fun shrinkMovie(ctx: Context, db: MovieDb, m: Movie, preset: CompressPreset, onProgress: (Int) -> Unit): Boolean {
         val src = File(m.filePath)
         if (!src.exists()) return false
         val tmp = File(tmpDir(ctx), "shrink_${m.id}_${System.currentTimeMillis()}.mp4")
@@ -235,11 +235,36 @@ object MovieStorage {
         val newHash = sha256(tmp)
         val dest = File(moviesDir(ctx), "$newHash.mp4")
         if (dest.absolutePath == src.absolutePath) { tmp.delete(); return false }
-        if (!tmp.renameTo(dest)) { tmp.copyTo(dest, overwrite = true); tmp.delete() }
+        var createdDest = false
+        if (!dest.exists()) {
+            if (!tmp.renameTo(dest)) tmp.copyTo(dest, overwrite = false)
+            createdDest = true
+        } else {
+            tmp.delete()
+            if (sha256(dest) != newHash) return false
+        }
+
         val oldPath = m.filePath
-        m.filePath = dest.absolutePath; m.hash = newHash; m.sizeBytes = dest.length()
+        val oldHash = m.hash
+        val oldSize = m.sizeBytes
+        val oldPoster = m.posterPath
+        m.filePath = dest.absolutePath
+        m.hash = newHash
+        m.sizeBytes = dest.length()
         if (m.posterPath == null) m.posterPath = extractPoster(ctx, dest, newHash)
-        if (oldPath != dest.absolutePath) try { File(oldPath).delete() } catch (e: Exception) { }
+
+        try {
+            // Commit the new file reference before removing the previous copy.
+            db.update(m)
+        } catch (e: Exception) {
+            m.filePath = oldPath
+            m.hash = oldHash
+            m.sizeBytes = oldSize
+            m.posterPath = oldPoster
+            if (createdDest) try { dest.delete() } catch (_: Exception) { }
+            return false
+        }
+        if (oldPath != dest.absolutePath) try { File(oldPath).delete() } catch (_: Exception) { }
         return true
     }
 
