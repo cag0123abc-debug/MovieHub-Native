@@ -182,7 +182,6 @@ object LibraryBackup {
                     }
                 }
                 val folderId = folderMap[item.optLong("folderId")] ?: 0L
-                val existing = db.byHash(hash)
                 if (existing != null) {
                     existing.title = item.optString("title", existing.title)
                     existing.synopsis = item.optString("synopsis", existing.synopsis)
