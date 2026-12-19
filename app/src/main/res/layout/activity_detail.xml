@@ -23,6 +23,6 @@
         <Button android:id="@+id/resetBtn" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_weight="1" android:text="↺ Reset progress" android:textAllCaps="false" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
     </LinearLayout>
     <Button android:id="@+id/saveBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Save changes" android:textAllCaps="false" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
-    <Button android:id="@+id/deleteBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Delete movie (frees space)" android:textAllCaps="false" android:textColor="#FF6B81" android:background="@drawable/bg_ghost_btn"/>
+    <Button android:id="@+id/deleteBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Move to Recently Deleted" android:textAllCaps="false" android:textColor="#FF6B81" android:background="@drawable/bg_ghost_btn"/>
 </LinearLayout>
 </ScrollView>
