@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -114,9 +115,17 @@ object LibraryBackup {
                         }
                         out.parentFile?.mkdirs()
                         if (name == "manifest.json") {
-                            val bytes = zip.readBytes()
-                            if (bytes.size > 10 * 1024 * 1024) throw IllegalStateException("Backup manifest is too large")
-                            manifest = JSONObject(String(bytes, Charsets.UTF_8))
+                            val manifestBytes = ByteArrayOutputStream()
+                            val manifestBuffer = ByteArray(8192)
+                            while (true) {
+                                val n = zip.read(manifestBuffer)
+                                if (n < 0) break
+                                if (manifestBytes.size() + n > 10 * 1024 * 1024) {
+                                    throw IllegalStateException("Backup manifest is too large")
+                                }
+                                manifestBytes.write(manifestBuffer, 0, n)
+                            }
+                            manifest = JSONObject(String(manifestBytes.toByteArray(), Charsets.UTF_8))
                         } else {
                             FileOutputStream(out).buffered().use { dest ->
                                 val buffer = ByteArray(256 * 1024)
@@ -161,9 +170,15 @@ object LibraryBackup {
             for (i in 0 until movieArray.length()) {
                 val item = movieArray.optJSONObject(i) ?: continue
                 val hash = item.optString("hash")
+                if (!hash.matches(Regex("[a-f0-9]{64}"))) {
+                    throw IllegalStateException("The backup contains an invalid movie identity")
+                }
                 val videoEntry = item.optString("videoEntry")
-                val stagedVideo = safeStagedFile(staging, videoEntry, "movies/") ?: continue
-                if (hash.isBlank() || !stagedVideo.isFile || sha256(stagedVideo) != hash) continue
+                val stagedVideo = safeStagedFile(staging, videoEntry, "movies/")
+                    ?: throw IllegalStateException("The backup is missing a movie file entry")
+                if (!stagedVideo.isFile || sha256(stagedVideo) != hash) {
+                    throw IllegalStateException("A movie in the backup failed its integrity check: ${item.optString("title")}")
+                }
                 progress("Restoring ${i + 1}/${movieArray.length()}: ${item.optString("title")}")
                 val ext = stagedVideo.extension.ifBlank { "mp4" }
                 val dest = File(MovieStorage.moviesDir(context), "$hash.$ext")
