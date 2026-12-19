@@ -18,6 +18,15 @@ Package: `com.antigem.moviehub` - minSdk 24 (Android 7.0+), targetSdk 35.
 - Removing a movie moves it to Recently Deleted first. Restore it there, or permanently delete only MovieHub's private copy; source files outside MovieHub are not deleted by these actions.
 - Imports keep the source file until the copied video has a committed library record. Completed copies left behind by an interrupted import can be recovered from Cleanup Center.
 
+## TV show library (Phase 2)
+
+- TV shows have their own library and detail screens, separate from the movie grid.
+- A show stores its title, year, and description.
+- Episodes are imported from local video files into the selected show and assigned season/episode numbers.
+- Episode playback uses the existing Media3 player, so playback progress and resume behavior remain shared with the rest of the library.
+- Full ZIP backups use manifest version 2 to preserve show records and episode ordering; version 1 backups remain restorable.
+- The database migration adds show/episode fields without changing existing movie file paths or IDs.
+
 ## Build
 GitHub Actions builds `app-debug.apk` on push (Java 17, Gradle 8.9). Download the artifact from the workflow run and install it.
 
