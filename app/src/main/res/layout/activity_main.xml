@@ -71,7 +71,7 @@
         <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
         <Button android:id="@+id/batchCompressBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Compress" android:textAllCaps="false" android:textColor="#FFFFFF" android:background="@drawable/bg_primary_btn"/>
         <Button android:id="@+id/batchWatchlistBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="☆ Watchlist" android:textAllCaps="false" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
-        <Button android:id="@+id/batchDeleteBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="Delete" android:textAllCaps="false" android:textColor="#FF6B81" android:background="@drawable/bg_ghost_btn"/>
+        <Button android:id="@+id/batchDeleteBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="Trash" android:textAllCaps="false" android:textColor="#FF6B81" android:background="@drawable/bg_ghost_btn"/>
         <Button android:id="@+id/batchCancelBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="✕" android:textAllCaps="false" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
     </LinearLayout>
 
