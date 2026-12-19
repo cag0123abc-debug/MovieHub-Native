@@ -68,7 +68,7 @@ object LibraryBackup {
                 validMovies.forEachIndexed { index, movie ->
                     val video = File(movie.filePath)
                     progress("Backing up ${index + 1}/${validMovies.size}: ${movie.title}")
-                    written += addFile(zip, video, "movies/${backupHashes.getValue(movie.id)}_${movie.id}.${video.extension.lowercase().filter { it.isLetterOrDigit() }.take(8).ifBlank { "bin" }}")
+                    written += addFile(zip, video, "movies/${backupHashes.getValue(movie.id)}_${movie.id}.${video.extension.lowercase().filter { it.isLetterOrDigit() }.take(8).ifBlank { "bin" }}", backupHashes.getValue(movie.id))
                     val poster = movie.posterPath?.let(::File)?.takeIf { it.isFile }
                     if (poster != null) written += addFile(zip, poster, "posters/${movie.id}_${poster.name}")
                 }
@@ -78,8 +78,9 @@ object LibraryBackup {
         return Result(validMovies.size, written)
     }
 
-    private fun addFile(zip: ZipOutputStream, file: File, entryName: String): Long {
+    private fun addFile(zip: ZipOutputStream, file: File, entryName: String, expectedHash: String): Long {
         zip.putNextEntry(ZipEntry(entryName))
+        val digest = MessageDigest.getInstance("SHA-256")
         var count = 0L
         FileInputStream(file).buffered().use { input ->
             val buffer = ByteArray(256 * 1024)
@@ -87,10 +88,13 @@ object LibraryBackup {
                 val n = input.read(buffer)
                 if (n < 0) break
                 zip.write(buffer, 0, n)
+                digest.update(buffer, 0, n)
                 count += n
             }
         }
         zip.closeEntry()
+        val writtenHash = digest.digest().joinToString("") { "%02x".format(it) }
+        if (writtenHash != expectedHash) throw IllegalStateException("A movie changed while the backup was being created: ${file.name}")
         return count
     }
 
