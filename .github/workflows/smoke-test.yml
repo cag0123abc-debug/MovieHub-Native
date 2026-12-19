@@ -8,6 +8,7 @@ on:
       - 'app/src/androidTest/**'
       - 'app/build.gradle'
       - 'app/src/main/**'
+      - 'app/lint.xml'
 permissions:
   contents: read
 jobs:
