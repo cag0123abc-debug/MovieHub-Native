@@ -363,8 +363,9 @@ class MainActivity : AppCompatActivity() {
     private fun showStorage() {
         val total = MovieStorage.totalBytes(this)
         val count = db.all().size
+        val trashedCount = db.recentlyDeleted().size
         val free = MovieStorage.freeBytes(this)
-        val msg = "Movies in MovieHub: $count\nSpace used: ${MovieStorage.humanSize(total)}" +
+        val msg = "Movies in library: $count\nRecently Deleted: $trashedCount\nSpace used: ${MovieStorage.humanSize(total)}" +
             (if (free >= 0) "\nFree space on device: ${MovieStorage.humanSize(free)}" else "")
         val container = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
