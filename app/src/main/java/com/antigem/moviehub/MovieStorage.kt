@@ -237,8 +237,17 @@ object MovieStorage {
         if (dest.absolutePath == src.absolutePath) { tmp.delete(); return false }
         var createdDest = false
         if (!dest.exists()) {
-            if (!tmp.renameTo(dest)) tmp.copyTo(dest, overwrite = false)
-            createdDest = true
+            try {
+                if (!tmp.renameTo(dest)) {
+                    tmp.copyTo(dest, overwrite = false)
+                    tmp.delete()
+                }
+                createdDest = true
+            } catch (e: Exception) {
+                try { dest.delete() } catch (_: Exception) { }
+                try { tmp.delete() } catch (_: Exception) { }
+                throw e
+            }
         } else {
             tmp.delete()
             if (sha256(dest) != newHash) return false
