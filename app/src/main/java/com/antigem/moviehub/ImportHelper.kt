@@ -8,7 +8,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 
 object ImportHelper {
-    fun importIntoFolder(activity: AppCompatActivity, db: MovieDb, uris: List<Uri>, folderId: Long, onDone: () -> Unit) {
+    fun importIntoFolder(activity: AppCompatActivity, db: MovieDb, uris: List<Uri>, folderId: Long, showId: Long = 0L, seasonNumber: Int = 0, startingEpisode: Int = 1, onDone: () -> Unit) {
         uris.forEach { u ->
             try {
                 activity.contentResolver.takePersistableUriPermission(u,
@@ -19,11 +19,13 @@ object ImportHelper {
         val dialogView = activity.layoutInflater.inflate(R.layout.dialog_progress, null)
         val status = dialogView.findViewById<TextView>(R.id.status)
         val bar = dialogView.findViewById<ProgressBar>(R.id.bar)
-        val dialog = AlertDialog.Builder(activity).setTitle("Importing into folder")
+        val dialogTitle = if (showId > 0) "Importing episodes into ${db.show(showId)?.title ?: "TV show"}" else "Importing into folder"
+        val dialog = AlertDialog.Builder(activity).setTitle(dialogTitle)
             .setView(dialogView).setCancelable(false).create()
         dialog.show()
         var ok = 0; var dup = 0; var failed = 0; var kept = 0
         val errors = mutableListOf<String>()
+        var nextEpisode = startingEpisode
         val failedUris = mutableListOf<Uri>()
         Thread {
             uris.forEachIndexed { idx, uri ->
@@ -39,6 +41,13 @@ object ImportHelper {
                     val existingMovie = db.byHash(res.hash)
                     if (existingMovie != null) {
                         if (existingMovie.deletedAt > 0) db.restoreFromRecentlyDeleted(existingMovie.id)
+                        if (showId > 0) {
+                            existingMovie.deletedAt = 0L
+                            existingMovie.showId = showId
+                            existingMovie.seasonNumber = seasonNumber
+                            existingMovie.episodeNumber = nextEpisode++
+                            db.update(existingMovie)
+                        }
                         dup++
                         if (folderId > 0 && existingMovie.folderId != folderId) {
                             db.setMovieFolder(existingMovie.id, folderId)
@@ -48,7 +57,9 @@ object ImportHelper {
                         val poster = res.postedPath ?: MovieStorage.extractPoster(activity, res.file, res.hash)
                         val imported = Movie(title = title, year = year, posterPath = poster,
                             filePath = res.file.absolutePath, sizeBytes = res.size, hash = res.hash,
-                            sourceUri = uri.toString(), originalDeleted = 0, folderId = folderId)
+                            sourceUri = uri.toString(), originalDeleted = 0, folderId = folderId,
+                            showId = showId, seasonNumber = if (showId > 0) seasonNumber else 0,
+                            episodeNumber = if (showId > 0) nextEpisode++ else 0)
                         val insertedId = db.insert(imported)
                         if (insertedId <= 0L) {
                             throw IllegalStateException("The video was copied, but its library record could not be saved. The original was left untouched; recover the copied file from Cleanup Center.")
@@ -82,7 +93,7 @@ object ImportHelper {
                         .setMessage(full)
                         .setPositiveButton("Retry failed (${failedUris.size})") { _, _ ->
                             val retry = synchronized(failedUris) { failedUris.toList() }
-                            if (retry.isNotEmpty()) importIntoFolder(activity, db, retry, folderId, onDone)
+                            if (retry.isNotEmpty()) importIntoFolder(activity, db, retry, folderId, showId, seasonNumber, nextEpisode, onDone)
                         }
                         .setNegativeButton("Close", null)
                         .show()

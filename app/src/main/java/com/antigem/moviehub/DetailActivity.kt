@@ -9,6 +9,7 @@ import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
+import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import java.io.File
 
@@ -31,6 +32,12 @@ class DetailActivity : AppCompatActivity() {
             "${MovieStorage.humanSize(m.sizeBytes)}" + if (m.posMs > 0) " · Resume at ${fmtTime(m.posMs)}" else ""
         findViewById<EditText>(R.id.titleInput).setText(m.title)
         findViewById<EditText>(R.id.yearInput).setText(m.year)
+        if (m.showId > 0) {
+            findViewById<View>(R.id.episodeNumberRow).visibility = View.VISIBLE
+            findViewById<EditText>(R.id.seasonNumberInput).setText(m.seasonNumber.toString())
+            findViewById<EditText>(R.id.episodeNumberInput).setText(m.episodeNumber.toString())
+            findViewById<Button>(R.id.playBtn).text = "▶ Play episode"
+        }
         findViewById<EditText>(R.id.genreInput).setText(m.genre)
         findViewById<EditText>(R.id.synopsisInput).setText(m.synopsis)
         findViewById<CheckBox>(R.id.watchlistCheck).isChecked = m.watchlist == 1
@@ -104,6 +111,10 @@ class DetailActivity : AppCompatActivity() {
         if (title.isEmpty() && !quiet) { Toast.makeText(this, "Title is required", Toast.LENGTH_SHORT).show(); return }
         if (title.isNotEmpty()) m.title = title
         m.year = findViewById<EditText>(R.id.yearInput).text.toString().trim()
+        if (m.showId > 0) {
+            m.seasonNumber = findViewById<EditText>(R.id.seasonNumberInput).text.toString().toIntOrNull()?.takeIf { it > 0 } ?: m.seasonNumber
+            m.episodeNumber = findViewById<EditText>(R.id.episodeNumberInput).text.toString().toIntOrNull()?.takeIf { it > 0 } ?: m.episodeNumber
+        }
         m.genre = findViewById<EditText>(R.id.genreInput).text.toString().trim()
         m.synopsis = findViewById<EditText>(R.id.synopsisInput).text.toString().trim()
         m.watchlist = if (findViewById<CheckBox>(R.id.watchlistCheck).isChecked) 1 else 0

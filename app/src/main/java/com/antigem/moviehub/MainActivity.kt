@@ -130,6 +130,7 @@ class MainActivity : AppCompatActivity() {
             refresh()
         }
         findViewById<Button>(R.id.storageBtn).setOnClickListener { showStorage() }
+        findViewById<Button>(R.id.tvShowsBtn).setOnClickListener { startActivity(Intent(this, ShowLibraryActivity::class.java)) }
         findViewById<Button>(R.id.folderBtn).setOnClickListener { pickFolder.launch(null) }
         val prefs = getSharedPreferences("moviehub", MODE_PRIVATE)
         val presetSpinner = findViewById<android.widget.Spinner>(R.id.presetSpinner)
@@ -221,10 +222,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun refresh() {
         val all = db.all()
-        val genres = all.map { it.genre.trim() }.filter { it.isNotEmpty() }.distinct().sortedBy { it.lowercase() }
+        val movieItems = all.filter { it.showId == 0L }
+        val genres = movieItems.map { it.genre.trim() }.filter { it.isNotEmpty() }.distinct().sortedBy { it.lowercase() }
         if (genreFilter.isNotEmpty() && genreFilter !in genres) genreFilter = ""
         chipsAdapter.submit(listOf("") + genres, genreFilter)
-        val filtered = all.filter { m ->
+        val filtered = movieItems.filter { m ->
             val matchesQ = query.isEmpty() || m.title.lowercase().contains(query) ||
                 m.genre.lowercase().contains(query) || m.year.contains(query)
             val matchesG = genreFilter.isEmpty() || m.genre.trim().equals(genreFilter, ignoreCase = true)
@@ -243,14 +245,15 @@ class MainActivity : AppCompatActivity() {
         val folderList = db.folders()
         val counts = all.groupBy { it.folderId }.mapValues { it.value.size }
         foldersAdapter.submit(folderList, counts)
-        recentAdapter.submit(all.sortedByDescending { it.addedAt }.take(10))
+        val recentMovies = movieItems.sortedByDescending { it.addedAt }.take(10)
+        recentAdapter.submit(recentMovies)
         val recentRv: RecyclerView = findViewById(R.id.recentRv)
-        recentRv.visibility = if (all.isEmpty()) View.GONE else View.VISIBLE
+        recentRv.visibility = if (recentMovies.isEmpty()) View.GONE else View.VISIBLE
         findViewById<View>(R.id.recentLabel).visibility = recentRv.visibility
-        updateHero(cont.firstOrNull() ?: all.firstOrNull())
+        updateHero(cont.firstOrNull() ?: movieItems.firstOrNull())
         continueRv.visibility = if (cont.isEmpty()) View.GONE else View.VISIBLE
         findViewById<View>(R.id.continueLabel).visibility = continueRv.visibility
-        emptyText.visibility = if (all.isEmpty()) View.VISIBLE else View.GONE
+        emptyText.visibility = if (movieItems.isEmpty()) View.VISIBLE else View.GONE
     }
 
     private fun updateHero(f: Movie?) {
@@ -405,7 +408,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 runOnUiThread {
                     dialog.dismiss()
-                    Toast.makeText(this, "Backup complete: ${result.movies} movies, ${MovieStorage.humanSize(result.bytes)} of media", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "Backup complete: ${result.movies} videos, ${MovieStorage.humanSize(result.bytes)} of media", Toast.LENGTH_LONG).show()
                 }
             } catch (e: Exception) {
                 runOnUiThread {
@@ -426,7 +429,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         AlertDialog.Builder(this).setTitle("Restore library backup?")
-            .setMessage("MovieHub will merge the backup into your current library. Existing movies will not be deleted or overwritten. Matching movies will have their saved details and viewing progress updated.")
+            .setMessage("MovieHub will merge movies, TV shows, episodes, and viewing progress into your current library. Existing video files will not be deleted or overwritten. Matching records will have their saved details updated.")
             .setPositiveButton("Restore") { _, _ ->
                 val dialogView = layoutInflater.inflate(R.layout.dialog_progress, null)
                 val status = dialogView.findViewById<TextView>(R.id.status)
@@ -441,7 +444,7 @@ class MainActivity : AppCompatActivity() {
                         }
                         runOnUiThread {
                             dialog.dismiss(); refresh()
-                            Toast.makeText(this, "Restore complete: ${result.movies} new movies added; ${MovieStorage.humanSize(result.bytes)} copied", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this, "Restore complete: ${result.movies} new video(s) added; TV show and episode details merged; ${MovieStorage.humanSize(result.bytes)} copied", Toast.LENGTH_LONG).show()
                         }
                     } catch (e: Exception) {
                         runOnUiThread {

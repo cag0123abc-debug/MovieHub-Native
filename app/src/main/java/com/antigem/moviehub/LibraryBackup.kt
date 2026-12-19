@@ -24,7 +24,7 @@ object LibraryBackup {
     fun export(context: Context, db: MovieDb, target: Uri, progress: (String) -> Unit): Result {
         val movies = db.all(includeDeleted = true)
         val folders = db.folders()
-        val manifest = JSONObject().put("format", "moviehub-library").put("version", 1)
+        val manifest = JSONObject().put("format", "moviehub-library").put("version", 2)
             .put("createdAt", System.currentTimeMillis())
         val folderArray = JSONArray()
         folders.forEach { f ->
@@ -32,6 +32,13 @@ object LibraryBackup {
                 .put("type", f.type).put("createdAt", f.createdAt))
         }
         manifest.put("folders", folderArray)
+        val showArray = JSONArray()
+        db.shows().forEach { show ->
+            showArray.put(JSONObject().put("id", show.id).put("title", show.title)
+                .put("synopsis", show.synopsis).put("year", show.year)
+                .put("createdAt", show.createdAt))
+        }
+        manifest.put("shows", showArray)
         val movieArray = JSONArray()
         val validMovies = movies.filter { File(it.filePath).isFile }
         if (validMovies.size != movies.size) {
@@ -58,7 +65,9 @@ object LibraryBackup {
                 put("updatedAt", movie.updatedAt); put("posMs", movie.posMs)
                 put("durationMs", movie.durationMs); put("watchlist", movie.watchlist)
                 put("favorite", movie.favorite); put("userRating", movie.userRating)
-                put("folderId", movie.folderId); put("deletedAt", movie.deletedAt); put("videoEntry", videoEntry)
+                put("folderId", movie.folderId); put("deletedAt", movie.deletedAt)
+                put("showId", movie.showId); put("seasonNumber", movie.seasonNumber)
+                put("episodeNumber", movie.episodeNumber); put("videoEntry", videoEntry)
                 put("posterEntry", posterEntry ?: JSONObject.NULL)
             })
         }
@@ -158,7 +167,7 @@ object LibraryBackup {
                 }
             } ?: throw IllegalStateException("Could not open the selected backup")
             val root = manifest ?: throw IllegalStateException("This is not a MovieHub library backup (manifest missing)")
-            if (root.optString("format") != "moviehub-library" || root.optInt("version") != 1) {
+            if (root.optString("format") != "moviehub-library" || root.optInt("version") !in 1..2) {
                 throw IllegalStateException("This MovieHub backup version is not supported")
             }
 
@@ -177,6 +186,26 @@ object LibraryBackup {
                     throw IllegalStateException("A movie in the backup failed its integrity check: ${item.optString("title")}")
                 }
                 verifiedVideos[i] = stagedVideo
+            }
+
+            val showMap = mutableMapOf<Long, Long>()
+            val showArray = root.optJSONArray("shows") ?: JSONArray()
+            for (i in 0 until showArray.length()) {
+                val item = showArray.optJSONObject(i) ?: continue
+                val oldId = item.optLong("id")
+                val title = item.optString("title").trim()
+                if (title.isEmpty()) continue
+                val backupYear = item.optString("year").trim()
+                val existing = db.shows().firstOrNull { it.title.equals(title, true) && (backupYear.isEmpty() || it.year == backupYear) }
+                val newId = if (existing != null) {
+                    existing.synopsis = item.optString("synopsis", existing.synopsis)
+                    existing.year = item.optString("year", existing.year)
+                    db.updateShow(existing)
+                    existing.id
+                } else {
+                    db.createShow(title, item.optString("year"), item.optString("synopsis"))
+                }
+                if (newId > 0) showMap[oldId] = newId
             }
 
             val folderMap = mutableMapOf<Long, Long>()
@@ -256,6 +285,9 @@ object LibraryBackup {
                         existing.sizeBytes = finalVideo.length()
                     }
                     if (folderId > 0) existing.folderId = folderId
+                    if (item.has("showId")) existing.showId = showMap[item.optLong("showId")] ?: 0L
+                    if (item.has("seasonNumber")) existing.seasonNumber = item.optInt("seasonNumber")
+                    if (item.has("episodeNumber")) existing.episodeNumber = item.optInt("episodeNumber")
                     if (posterDest != null) existing.posterPath = posterDest.absolutePath
                     db.update(existing)
                     if (existingVideo == null && previousFilePath != finalVideo.absolutePath) {
@@ -272,6 +304,8 @@ object LibraryBackup {
                         posMs = item.optLong("posMs"), durationMs = item.optLong("durationMs"),
                         watchlist = item.optInt("watchlist"), favorite = item.optInt("favorite"),
                         userRating = item.optInt("userRating"), folderId = folderId,
+                        showId = showMap[item.optLong("showId")] ?: 0L,
+                        seasonNumber = item.optInt("seasonNumber"), episodeNumber = item.optInt("episodeNumber"),
                         sourceUri = null, originalDeleted = 1, deletedAt = item.optLong("deletedAt")
                     ))
                     if (inserted > 0) restored++
