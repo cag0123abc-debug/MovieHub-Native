@@ -9,6 +9,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,6 +64,90 @@ class StartupSmokeTest {
         }
         val movies = MovieDb(context).all()
         assertEquals(1, movies.size)
+    }
+
+
+    @Test
+    fun dbCrudHistoryMarkersTrashAndShows() {
+        val db = MovieDb(context)
+        val id = db.insert(Movie(title = "Test Movie", filePath = "/nonexistent/a.mp4",
+            hash = "hash-crud", sizeBytes = 42L))
+        assertTrue(id > 0)
+        assertEquals("Test Movie", db.byId(id)?.title)
+        assertEquals(id, db.byHash("hash-crud")?.id)
+        db.updateProgress(id, 5000L, 60000L)
+        assertEquals(5000L, db.byId(id)?.posMs)
+
+        val folders = db.folders()
+        assertTrue("default Movies folder", folders.any { it.name == "Movies" })
+        assertTrue("default Shorts folder", folders.any { it.name == "Shorts" })
+        val fid = db.createFolder("MARVEL", "movie")
+        db.setMovieFolder(id, fid)
+        assertEquals(fid, db.byId(id)?.folderId)
+        assertEquals(1, db.moviesInFolder(fid).size)
+
+        db.moveToRecentlyDeleted(id)
+        assertTrue(db.all().none { it.id == id })
+        assertEquals(1, db.recentlyDeleted().size)
+        db.restoreFromRecentlyDeleted(id)
+        assertTrue(db.all().any { it.id == id })
+
+        val sid = db.recordViewingStart(id)
+        assertTrue(sid > 0)
+        db.updateViewingSession(sid, 123000L, true)
+        val stats = db.viewingStats()
+        assertEquals(1, stats.sessions)
+        assertEquals(123000L, stats.watchedMs)
+
+        assertEquals(-1L, db.playbackMarkers(id).introStartMs)
+        db.setPlaybackMarker(id, "intro_start", 1500L)
+        assertEquals(1500L, db.playbackMarkers(id).introStartMs)
+
+        val showId = db.createShow("My Show", "2026")
+        assertTrue(showId > 0)
+        assertEquals("My Show", db.show(showId)?.title)
+    }
+
+    @Test
+    fun allActivitiesLaunch() {
+        val db = MovieDb(context)
+        val movieId = db.insert(Movie(title = "Launch Test", filePath = "/nonexistent/b.mp4",
+            hash = "hash-launch", sizeBytes = 10L))
+        val folderId = db.createFolder("Launch Folder", "movie")
+        val shortFolderId = db.createFolder("Launch Shorts", "short")
+        val showId = db.createShow("Launch Show", "2026")
+
+        ActivityScenario.launch<DetailActivity>(
+            android.content.Intent(context, DetailActivity::class.java).putExtra("id", movieId)
+        ).use { s -> s.onActivity { assertFalse(it.isFinishing) } }
+
+        ActivityScenario.launch<FolderActivity>(
+            android.content.Intent(context, FolderActivity::class.java).putExtra("folderId", folderId)
+        ).use { s -> s.onActivity { assertFalse(it.isFinishing) } }
+
+        ActivityScenario.launch<ShortsActivity>(
+            android.content.Intent(context, ShortsActivity::class.java).putExtra("folderId", shortFolderId)
+        ).use { s -> s.onActivity { assertFalse(it.isFinishing) } }
+
+        ActivityScenario.launch<CleanupActivity>(CleanupActivity::class.java)
+            .use { s -> s.onActivity { assertFalse(it.isFinishing) } }
+        ActivityScenario.launch<ShowLibraryActivity>(ShowLibraryActivity::class.java)
+            .use { s -> s.onActivity { assertFalse(it.isFinishing) } }
+        ActivityScenario.launch<TrashActivity>(TrashActivity::class.java)
+            .use { s -> s.onActivity { assertFalse(it.isFinishing) } }
+        ActivityScenario.launch<ShowDetailActivity>(
+            android.content.Intent(context, ShowDetailActivity::class.java).putExtra("showId", showId)
+        ).use { s -> s.onActivity { assertFalse(it.isFinishing) } }
+    }
+
+    @Test
+    fun playerFinishesGracefullyOnMissingFile() {
+        val db = MovieDb(context)
+        val movieId = db.insert(Movie(title = "Ghost", filePath = "/nonexistent/gone.mp4",
+            hash = "hash-ghost", sizeBytes = 10L))
+        ActivityScenario.launch<PlayerActivity>(
+            android.content.Intent(context, PlayerActivity::class.java).putExtra("id", movieId)
+        ).use { s -> s.onActivity { assertTrue(it.isFinishing) } }
     }
 
     /** Recreates database schemas exactly as older builds shipped them. */
