@@ -404,13 +404,17 @@ class MainActivity : AppCompatActivity() {
         val mapping = arrayOf(
             R.id.heroContainer to "show_hero",
             R.id.chipsRv to "show_genres",
-            R.id.foldersRv to "show_folders",
-            R.id.continueRv to "show_continue",
-            R.id.recentRv to "show_recent"
+            R.id.foldersRv to "show_folders"
         )
-        mapping.forEach { (viewId, key) -> findViewById<View>(viewId)?.visibility = if (p.getBoolean(key, true)) View.VISIBLE else View.GONE }
-        findViewById<View>(R.id.continueLabel)?.visibility = if (p.getBoolean("show_continue", true)) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.recentLabel)?.visibility = if (p.getBoolean("show_recent", true)) View.VISIBLE else View.GONE
+        mapping.forEach { (viewId, key) ->
+            findViewById<View>(viewId)?.visibility = if (p.getBoolean(key, true)) View.VISIBLE else View.GONE
+        }
+        val showContinue = p.getBoolean("show_continue", true) && continueAdapter.itemCount > 0
+        val showRecent = p.getBoolean("show_recent", true) && recentAdapter.itemCount > 0
+        findViewById<View>(R.id.continueRv)?.visibility = if (showContinue) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.continueLabel)?.visibility = if (showContinue) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.recentRv)?.visibility = if (showRecent) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.recentLabel)?.visibility = if (showRecent) View.VISIBLE else View.GONE
     }
 
     private fun showStorage() {
