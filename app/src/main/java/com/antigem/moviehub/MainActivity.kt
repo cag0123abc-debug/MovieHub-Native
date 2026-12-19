@@ -514,9 +514,9 @@ class MainActivity : AppCompatActivity() {
             movies.forEachIndexed { idx, m ->
                 runOnUiThread { status.text = "Compressing ${m.title} (${idx + 1}/${movies.size})…"; bar.progress = 0 }
                 val before = m.sizeBytes
-                val ok = try { MovieStorage.shrinkMovie(this, m, preset) { p -> runOnUiThread { bar.progress = p } } }
+                val ok = try { MovieStorage.shrinkMovie(this, db, m, preset) { p -> runOnUiThread { bar.progress = p } } }
                     catch (e: Exception) { false }
-                if (ok) { db.update(m); shrunk++; saved += (before - m.sizeBytes) }
+                if (ok) { shrunk++; saved += (before - m.sizeBytes) }
             }
             runOnUiThread {
                 dialog.dismiss()
