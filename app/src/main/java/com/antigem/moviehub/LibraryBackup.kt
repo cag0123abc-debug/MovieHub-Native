@@ -298,7 +298,8 @@ object LibraryBackup {
                         existing.filePath = finalVideo.absolutePath
                         existing.sizeBytes = finalVideo.length()
                     }
-                    if (folderId > 0) existing.folderId = folderId
+                    existing.folderId = folderId
+                    if (item.has("deletedAt")) existing.deletedAt = item.optLong("deletedAt")
                     if (item.has("showId")) existing.showId = showMap[item.optLong("showId")] ?: 0L
                     if (item.has("seasonNumber")) existing.seasonNumber = item.optInt("seasonNumber")
                     if (item.has("episodeNumber")) existing.episodeNumber = item.optInt("episodeNumber")
