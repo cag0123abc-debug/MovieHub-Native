@@ -119,6 +119,7 @@ class MainActivity : AppCompatActivity() {
         libraryRv.adapter = libraryAdapter
         gridSpan = (resources.configuration.screenWidthDp / 170).coerceIn(2, 6)
         libraryRv.layoutManager = GridLayoutManager(this, gridSpan)
+        libraryRv.isNestedScrollingEnabled = false
 
         findViewById<Button>(R.id.importBtn).setOnClickListener {
             pickDocs.launch(arrayOf("video/*"))
