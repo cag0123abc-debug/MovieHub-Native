@@ -37,9 +37,11 @@ object LibraryBackup {
             val missing = movies.size - validMovies.size
             throw IllegalStateException("$missing movie file(s) are missing. Run Cleanup Center and repair/remove those entries before creating a complete backup.")
         }
-        validMovies.forEachIndexed { index, movie ->
-            val backupHash = movie.hash.ifBlank { sha256(File(movie.filePath)) }
-            val videoEntry = "movies/$backupHash.${File(movie.filePath).extension.ifBlank { "bin" }}"
+        val backupHashes = validMovies.associate { it.id to sha256(File(it.filePath)) }
+        validMovies.forEach { movie ->
+            val backupHash = backupHashes.getValue(movie.id)
+            val safeExtension = File(movie.filePath).extension.lowercase().filter { it.isLetterOrDigit() }.take(8).ifBlank { "bin" }
+            val videoEntry = "movies/${backupHash}_${movie.id}.$safeExtension"
             val posterFile = movie.posterPath?.let(::File)?.takeIf { it.isFile }
             val posterEntry = posterFile?.let { "posters/${movie.id}_${it.name}" }
             movieArray.put(JSONObject().apply {
@@ -65,7 +67,7 @@ object LibraryBackup {
                 validMovies.forEachIndexed { index, movie ->
                     val video = File(movie.filePath)
                     progress("Backing up ${index + 1}/${validMovies.size}: ${movie.title}")
-                    written += addFile(zip, video, "movies/${movie.hash.ifBlank { sha256(video) }}.${video.extension.ifBlank { "bin" }}")
+                    written += addFile(zip, video, "movies/${backupHashes.getValue(movie.id)}_${movie.id}.${video.extension.lowercase().filter { it.isLetterOrDigit() }.take(8).ifBlank { "bin" }}")
                     val poster = movie.posterPath?.let(::File)?.takeIf { it.isFile }
                     if (poster != null) written += addFile(zip, poster, "posters/${movie.id}_${poster.name}")
                 }
