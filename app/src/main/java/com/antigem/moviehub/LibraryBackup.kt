@@ -38,7 +38,8 @@ object LibraryBackup {
             throw IllegalStateException("$missing movie file(s) are missing. Run Cleanup Center and repair/remove those entries before creating a complete backup.")
         }
         validMovies.forEachIndexed { index, movie ->
-            val videoEntry = "movies/${movie.hash.ifBlank { movie.id.toString() }}.${File(movie.filePath).extension.ifBlank { "bin" }}"
+            val backupHash = movie.hash.ifBlank { sha256(File(movie.filePath)) }
+            val videoEntry = "movies/$backupHash.${File(movie.filePath).extension.ifBlank { "bin" }}"
             val posterFile = movie.posterPath?.let(::File)?.takeIf { it.isFile }
             val posterEntry = posterFile?.let { "posters/${movie.id}_${it.name}" }
             movieArray.put(JSONObject().apply {
@@ -63,7 +64,7 @@ object LibraryBackup {
                 validMovies.forEachIndexed { index, movie ->
                     val video = File(movie.filePath)
                     progress("Backing up ${index + 1}/${validMovies.size}: ${movie.title}")
-                    written += addFile(zip, video, "movies/${movie.hash.ifBlank { movie.id.toString() }}.${video.extension.ifBlank { "bin" }}")
+                    written += addFile(zip, video, "movies/${movie.hash.ifBlank { sha256(video) }}.${video.extension.ifBlank { "bin" }}")
                     val poster = movie.posterPath?.let(::File)?.takeIf { it.isFile }
                     if (poster != null) written += addFile(zip, poster, "posters/${movie.id}_${poster.name}")
                 }
@@ -158,7 +159,7 @@ object LibraryBackup {
                 val item = movieArray.optJSONObject(i) ?: continue
                 val hash = item.optString("hash")
                 val videoEntry = item.optString("videoEntry")
-                val stagedVideo = File(staging, videoEntry)
+                val stagedVideo = safeStagedFile(staging, videoEntry, "movies/") ?: continue
                 if (hash.isBlank() || !stagedVideo.isFile || sha256(stagedVideo) != hash) continue
                 progress("Restoring ${i + 1}/${movieArray.length()}: ${item.optString("title")}")
                 val ext = stagedVideo.extension.ifBlank { "mp4" }
@@ -174,7 +175,7 @@ object LibraryBackup {
                     throw IllegalStateException("A restored video failed its integrity check: ${item.optString("title")}")
                 }
                 val posterEntry = item.optString("posterEntry").takeIf { it.isNotBlank() && it != "null" }
-                val stagedPoster = posterEntry?.let { File(staging, it) }?.takeIf { it.isFile }
+                val stagedPoster = posterEntry?.let { safeStagedFile(staging, it, "posters/") }?.takeIf { it.isFile }
                 val posterDest = stagedPoster?.let {
                     val safeName = it.name.replace(Regex("[^A-Za-z0-9._-]"), "_")
                     File(MovieStorage.postersDir(context), "restore_${hash}_$safeName").also { target ->
@@ -219,6 +220,13 @@ object LibraryBackup {
         } finally {
             staging.deleteRecursively()
         }
+    }
+
+    private fun safeStagedFile(staging: File, entryName: String, requiredPrefix: String): File? {
+        if (!entryName.startsWith(requiredPrefix) || entryName.startsWith("/") ||
+            entryName.split('/').any { it == ".." }) return null
+        val candidate = File(staging, entryName).canonicalFile
+        return candidate.takeIf { it.path.startsWith(staging.canonicalPath + File.separator) }
     }
 
     private fun sha256(file: File): String {
