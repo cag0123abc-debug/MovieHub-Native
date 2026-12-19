@@ -36,7 +36,7 @@ object LibraryBackup {
         db.shows().forEach { show ->
             showArray.put(JSONObject().put("id", show.id).put("title", show.title)
                 .put("synopsis", show.synopsis).put("year", show.year)
-                .put("posterPath", show.posterPath).put("createdAt", show.createdAt))
+                .put("createdAt", show.createdAt))
         }
         manifest.put("shows", showArray)
         val movieArray = JSONArray()
@@ -199,7 +199,6 @@ object LibraryBackup {
                 val newId = if (existing != null) {
                     existing.synopsis = item.optString("synopsis", existing.synopsis)
                     existing.year = item.optString("year", existing.year)
-                    if (item.has("posterPath")) existing.posterPath = item.optString("posterPath").takeIf { it.isNotBlank() && it != "null" }
                     db.updateShow(existing)
                     existing.id
                 } else {
@@ -285,9 +284,9 @@ object LibraryBackup {
                         existing.sizeBytes = finalVideo.length()
                     }
                     if (folderId > 0) existing.folderId = folderId
-                    existing.showId = showMap[item.optLong("showId")] ?: 0L
-                    existing.seasonNumber = item.optInt("seasonNumber")
-                    existing.episodeNumber = item.optInt("episodeNumber")
+                    if (item.has("showId")) existing.showId = showMap[item.optLong("showId")] ?: 0L
+                    if (item.has("seasonNumber")) existing.seasonNumber = item.optInt("seasonNumber")
+                    if (item.has("episodeNumber")) existing.episodeNumber = item.optInt("episodeNumber")
                     if (posterDest != null) existing.posterPath = posterDest.absolutePath
                     db.update(existing)
                     if (existingVideo == null && previousFilePath != finalVideo.absolutePath) {
