@@ -241,6 +241,7 @@ object LibraryBackup {
                 }
                 val folderId = folderMap[item.optLong("folderId")] ?: 0L
                 if (existing != null) {
+                    val previousFilePath = existing.filePath
                     existing.title = item.optString("title", existing.title)
                     existing.synopsis = item.optString("synopsis", existing.synopsis)
                     existing.genre = item.optString("genre", existing.genre)
@@ -257,6 +258,9 @@ object LibraryBackup {
                     if (folderId > 0) existing.folderId = folderId
                     if (posterDest != null) existing.posterPath = posterDest.absolutePath
                     db.update(existing)
+                    if (existingVideo == null && previousFilePath != finalVideo.absolutePath) {
+                        try { File(previousFilePath).delete() } catch (_: Exception) { }
+                    }
                 } else {
                     val inserted = db.insert(Movie(
                         title = item.optString("title", "Restored movie"),
