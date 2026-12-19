@@ -2,6 +2,8 @@ package com.antigem.moviehub
 
 import android.app.Activity
 import android.os.Bundle
+import android.media.MediaMetadataRetriever
+import java.net.InetAddress
 import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
@@ -65,7 +67,7 @@ class TransferActivity : Activity() {
     private fun localAddress(): String? {
         val interfaces = NetworkInterface.getNetworkInterfaces() ?: return null
         for (network in interfaces) {
-            if (!network.isUp || network.isLoopback) continue
+            if (!network.isUp || network.isLoopback || !network.name.startsWith("wlan", ignoreCase = true)) continue
             val addresses = network.inetAddresses
             while (addresses.hasMoreElements()) {
                 val address = addresses.nextElement()
@@ -79,15 +81,15 @@ class TransferActivity : Activity() {
         try {
             pin = (10000000 + SecureRandom().nextInt(90000000)).toString()
             failedPins = 0
-            val socket = ServerSocket(port)
-            socket.soTimeout = 1000
-            server = socket
             val address = localAddress()
             if (address == null) {
-                stopReceiver()
-                status.text = "Connect this device to Wi-Fi or a local network, then try again."
+                status.text = "Connect this device to Wi-Fi, then try again. The receiver only binds to the Wi-Fi interface."
                 return
             }
+            // Bind only to the Wi-Fi interface instead of every network interface.
+            val socket = ServerSocket(port, 1, InetAddress.getByName(address))
+            socket.soTimeout = 1000
+            server = socket
             status.text = "On your other device, open:\nhttp://$address:$port\n\nPIN: $pin\n\nChoose a video and upload it. Keep both devices on the same Wi-Fi network. The receiver stops when you leave this screen."
             startButton.text = "Stop receiver"
             worker = Thread { serve(socket) }.apply { name = "MovieHubLocalTransfer"; start() }
@@ -118,7 +120,7 @@ class TransferActivity : Activity() {
     }
 
     private fun handleClient(client: java.net.Socket) {
-        client.soTimeout = 30000
+        client.soTimeout = 120000
         val input = BufferedInputStream(client.getInputStream())
         val output = BufferedOutputStream(client.getOutputStream())
         val headerBytes = java.io.ByteArrayOutputStream()
@@ -134,7 +136,7 @@ class TransferActivity : Activity() {
         val headers = headerBytes.toString(Charsets.ISO_8859_1.name()).split("\r\n")
         val request = headers.firstOrNull().orEmpty()
         if (request.startsWith("GET / ") || request.startsWith("GET /index")) {
-            val page = """<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:18px system-ui;max-width:520px;margin:40px auto;padding:16px;background:#101827;color:white"><h2>MovieHub transfer</h2><p>Select a video to send to this device.</p><input id="pin" placeholder="6-digit PIN" inputmode="numeric" style="padding:12px;width:90%"><br><br><input id="file" type="file" accept="video/*" style="width:100%"><br><br><button onclick="send()" style="padding:14px">Upload video</button><p id="status"></p><script>async function send(){let f=document.getElementById('file').files[0],p=document.getElementById('pin').value,s=document.getElementById('status');if(!f||!p){s.textContent='Choose a video and enter the PIN.';return}s.textContent='Uploading…';try{let r=await fetch('/upload',{method:'POST',headers:{'X-MovieHub-Pin':p,'X-Filename':encodeURIComponent(f.name),'Content-Type':'application/octet-stream'},body:f});s.textContent=await r.text()}catch(e){s.textContent='Upload failed: '+e}}</script></body></html>"""
+            val page = """<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:18px system-ui;max-width:520px;margin:40px auto;padding:16px;background:#101827;color:white"><h2>MovieHub transfer</h2><p>Select a video to send to this device.</p><input id="pin" placeholder="8-digit PIN" inputmode="numeric" style="padding:12px;width:90%"><br><br><input id="file" type="file" accept="video/*" style="width:100%"><br><br><button onclick="send()" style="padding:14px">Upload video</button><p id="status"></p><script>async function send(){let f=document.getElementById('file').files[0],p=document.getElementById('pin').value,s=document.getElementById('status');if(!f||!/^\\d{8}$/.test(p)){s.textContent='Choose a video and enter the 8-digit PIN.';return}s.textContent='Uploading…';try{let r=await fetch('/upload',{method:'POST',headers:{'X-MovieHub-Pin':p,'X-Filename':encodeURIComponent(f.name),'Content-Type':'application/octet-stream'},body:f});s.textContent=await r.text()}catch(e){s.textContent='Upload failed: '+e}}</script></body></html>"""
             val bytes = page.toByteArray(Charsets.UTF_8)
             output.write("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray())
             output.write(bytes); output.flush(); return
@@ -151,8 +153,11 @@ class TransferActivity : Activity() {
             return
         }
         val length = map["content-length"]?.toLongOrNull()
-        if (length == null || length <= 0L || length > 50L * 1024L * 1024L * 1024L) {
-            respond(output, 400, "Invalid file size"); return
+        val freeBytes = MovieStorage.freeBytes(this)
+        val availableForUpload = if (freeBytes > 0L) (freeBytes - 128L * 1024L * 1024L).coerceAtLeast(0L) else 0L
+        if (length == null || length <= 0L || length > 50L * 1024L * 1024L * 1024L ||
+            (freeBytes > 0L && length > availableForUpload)) {
+            respond(output, 400, "Invalid file size or not enough free storage"); return
         }
         val rawName = try { URLDecoder.decode(map["x-filename"] ?: "MovieHub-video.mp4", "UTF-8") } catch (_: Exception) { "MovieHub-video.mp4" }
         val safeName = File(rawName.substringAfterLast('/').substringAfterLast('\\')).name.take(120).ifBlank { "MovieHub-video.mp4" }
@@ -170,6 +175,17 @@ class TransferActivity : Activity() {
                 }
                 stream.fd.sync()
             }
+            // A browser video picker is only a hint; verify the payload before importing it.
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(temp.absolutePath)
+                val hasVideo = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO)
+                val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+                val height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+                if (hasVideo != "yes" || width <= 0 || height <= 0) {
+                    throw IllegalStateException("The uploaded file is not a readable video")
+                }
+            } finally { retriever.release() }
             val digest = MessageDigest.getInstance("SHA-256")
             temp.inputStream().use { stream ->
                 val buffer = ByteArray(64 * 1024)
