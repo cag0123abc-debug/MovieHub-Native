@@ -40,6 +40,7 @@ class DetailActivity : AppCompatActivity() {
         }
         findViewById<EditText>(R.id.genreInput).setText(m.genre)
         findViewById<EditText>(R.id.synopsisInput).setText(m.synopsis)
+        findViewById<EditText>(R.id.notesInput).setText(db.note(m.id))
         findViewById<CheckBox>(R.id.watchlistCheck).isChecked = m.watchlist == 1
         findViewById<CheckBox>(R.id.favoriteCheck).isChecked = m.favorite == 1
         findViewById<android.widget.RatingBar>(R.id.ratingBar).rating = m.userRating.toFloat()
@@ -117,6 +118,7 @@ class DetailActivity : AppCompatActivity() {
         }
         m.genre = findViewById<EditText>(R.id.genreInput).text.toString().trim()
         m.synopsis = findViewById<EditText>(R.id.synopsisInput).text.toString().trim()
+        db.saveNote(m.id, findViewById<EditText>(R.id.notesInput).text.toString())
         m.watchlist = if (findViewById<CheckBox>(R.id.watchlistCheck).isChecked) 1 else 0
         m.favorite = if (findViewById<CheckBox>(R.id.favoriteCheck).isChecked) 1 else 0
         m.userRating = findViewById<android.widget.RatingBar>(R.id.ratingBar).rating.toInt()
