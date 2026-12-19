@@ -12,6 +12,7 @@ import android.util.Rational
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.Toast
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.appcompat.app.AppCompatActivity
@@ -38,7 +39,6 @@ class PlayerActivity : AppCompatActivity() {
     }
     private val speeds = floatArrayOf(1.0f, 1.25f, 1.5f, 2.0f, 0.5f)
     private var speedIndex = 0
-    private var lastAutoSkipPosition = -1L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
