@@ -154,9 +154,9 @@ class TransferActivity : Activity() {
         }
         val length = map["content-length"]?.toLongOrNull()
         val freeBytes = MovieStorage.freeBytes(this)
-        val availableForUpload = if (freeBytes > 0L) (freeBytes - 128L * 1024L * 1024L).coerceAtLeast(0L) else 0L
+        val availableForUpload = if (freeBytes >= 0L) (freeBytes - 128L * 1024L * 1024L).coerceAtLeast(0L) else Long.MAX_VALUE
         if (length == null || length <= 0L || length > 50L * 1024L * 1024L * 1024L ||
-            (freeBytes > 0L && length > availableForUpload)) {
+            length > availableForUpload) {
             respond(output, 400, "Invalid file size or not enough free storage"); return
         }
         val rawName = try { URLDecoder.decode(map["x-filename"] ?: "MovieHub-video.mp4", "UTF-8") } catch (_: Exception) { "MovieHub-video.mp4" }
