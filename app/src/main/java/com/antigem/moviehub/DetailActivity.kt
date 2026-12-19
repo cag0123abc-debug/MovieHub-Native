@@ -37,6 +37,8 @@ class DetailActivity : AppCompatActivity() {
         findViewById<CheckBox>(R.id.favoriteCheck).isChecked = m.favorite == 1
         findViewById<android.widget.RatingBar>(R.id.ratingBar).rating = m.userRating.toFloat()
         findViewById<Button>(R.id.posterBtn).setOnClickListener { showPosterPicker(m) }
+        updateFolderBtn(m)
+        findViewById<Button>(R.id.folderBtn).setOnClickListener { showFolderPicker(m) }
 
         findViewById<Button>(R.id.playBtn).setOnClickListener {
             saveFields(quiet = true)
@@ -67,6 +69,36 @@ class DetailActivity : AppCompatActivity() {
                 }
                 .setNegativeButton("Cancel", null).show()
         }
+    }
+
+    private fun updateFolderBtn(m: Movie) {
+        val f = if (m.folderId > 0) db.folder(m.folderId) else null
+        findViewById<Button>(R.id.folderBtn).text =
+            "📁 Folder: " + (f?.let { "${it.name} ${if (it.type == "short") "(Shorts)" else ""}" } ?: "none — tap to add")
+    }
+
+    private fun showFolderPicker(m: Movie) {
+        val folders = db.folders()
+        val labels = arrayOf("No folder") + folders.map { it.name + if (it.type == "short") " ⚡" else "" }
+        var checked = 0
+        if (m.folderId > 0) {
+            val idx = folders.indexOfFirst { it.id == m.folderId }
+            if (idx >= 0) checked = idx + 1
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Move to folder")
+            .setSingleChoiceItems(labels, checked) { dialog, which ->
+                val targetId = if (which == 0) 0L else folders[which - 1].id
+                m.folderId = targetId
+                db.setMovieFolder(m.id, targetId)
+                updateFolderBtn(m)
+                Toast.makeText(this,
+                    if (targetId == 0L) "Removed from folder" else "Moved to ${folders[which - 1].name}",
+                    Toast.LENGTH_SHORT).show()
+                dialog.dismiss()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun saveFields(quiet: Boolean = false) {

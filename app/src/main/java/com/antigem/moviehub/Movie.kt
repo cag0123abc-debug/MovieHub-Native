@@ -23,10 +23,18 @@ data class Movie(
     var sourceUri: String? = null,
     var originalDeleted: Int = 1,
     var favorite: Int = 0,
-    var userRating: Int = 0
+    var userRating: Int = 0,
+    var folderId: Long = 0
 )
 
-class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null, 3) {
+data class Folder(
+    var id: Long = 0,
+    var name: String = "",
+    var type: String = "movie", // "movie" | "short"
+    var createdAt: Long = System.currentTimeMillis()
+)
+
+class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null, 4) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE movies(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -37,6 +45,7 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
             source_uri TEXT, original_deleted INTEGER DEFAULT 1,
             favorite INTEGER DEFAULT 0, user_rating INTEGER DEFAULT 0)""")
         db.execSQL("CREATE INDEX idx_hash ON movies(hash)")
+        db.execSQL("CREATE TABLE folders(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, type TEXT DEFAULT 'movie', created_at INTEGER)")
     }
     override fun onUpgrade(db: SQLiteDatabase, old: Int, new: Int) {
         if (old < 2) {
@@ -47,6 +56,10 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
             try { db.execSQL("ALTER TABLE movies ADD COLUMN favorite INTEGER DEFAULT 0") } catch (e: Exception) { }
             try { db.execSQL("ALTER TABLE movies ADD COLUMN user_rating INTEGER DEFAULT 0") } catch (e: Exception) { }
         }
+        if (old < 4) {
+            try { db.execSQL("ALTER TABLE movies ADD COLUMN folder_id INTEGER DEFAULT 0") } catch (e: Exception) { }
+            try { db.execSQL("CREATE TABLE IF NOT EXISTS folders(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, type TEXT DEFAULT 'movie', created_at INTEGER)") } catch (e: Exception) { }
+        }
     }
 
     private fun Movie.toValues() = ContentValues().apply {
@@ -55,7 +68,7 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
         put("hash", hash); put("added_at", addedAt); put("updated_at", updatedAt)
         put("pos_ms", posMs); put("duration_ms", durationMs); put("watchlist", watchlist)
         put("source_uri", sourceUri); put("original_deleted", originalDeleted)
-        put("favorite", favorite); put("user_rating", userRating)
+        put("favorite", favorite); put("user_rating", userRating); put("folder_id", folderId)
     }
     fun insert(m: Movie): Long {
         val id = writableDatabase.insertWithOnConflict("movies", null, m.toValues(), SQLiteDatabase.CONFLICT_IGNORE)
@@ -89,8 +102,57 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
                     sourceUri = if (c.columnCount > 14) c.getString(14)?.takeIf { it.isNotEmpty() } else null,
                     originalDeleted = if (c.columnCount > 15) c.getInt(15) else 1,
                     favorite = if (c.columnCount > 16) c.getInt(16) else 0,
-                    userRating = if (c.columnCount > 17) c.getInt(17) else 0
+                    userRating = if (c.columnCount > 17) c.getInt(17) else 0,
+                    folderId = if (c.columnCount > 18) c.getLong(18) else 0L
                 ))
+            }
+        }
+        return list
+    }
+
+    fun createFolder(name: String, type: String): Long {
+        val v = ContentValues().apply {
+            put("name", name); put("type", type); put("created_at", System.currentTimeMillis())
+        }
+        return writableDatabase.insert("folders", null, v)
+    }
+    fun renameFolder(id: Long, name: String) {
+        val v = ContentValues().apply { put("name", name) }
+        writableDatabase.update("folders", v, "id=?", arrayOf(id.toString()))
+    }
+    fun deleteFolder(id: Long) {
+        writableDatabase.beginTransaction()
+        try {
+            val v = ContentValues().apply { put("folder_id", 0) }
+            writableDatabase.update("movies", v, "folder_id=?", arrayOf(id.toString()))
+            writableDatabase.delete("folders", "id=?", arrayOf(id.toString()))
+            writableDatabase.setTransactionSuccessful()
+        } finally { writableDatabase.endTransaction() }
+    }
+    fun setMovieFolder(movieId: Long, folderId: Long) {
+        val v = ContentValues().apply { put("folder_id", folderId) }
+        writableDatabase.update("movies", v, "id=?", arrayOf(movieId.toString()))
+    }
+    fun folder(id: Long): Folder? = folders().firstOrNull { it.id == id }
+    fun moviesInFolder(folderId: Long): List<Movie> = all().filter { it.folderId == folderId }
+    fun folders(): List<Folder> {
+        try {
+            readableDatabase.query("folders", null, null, null, null, null, "created_at ASC").use { c ->
+                if (c.count == 0) {
+                    val list = mutableListOf<Folder>()
+                    list.add(Folder(createFolder("Movies", "movie")))
+                    list.add(Folder(createFolder("Shorts", "short")))
+                    return list.mapIndexed { idx, f ->
+                        f.apply { name = if (idx == 0) "Movies" else "Shorts"; type = if (idx == 0) "movie" else "short" }
+                    }
+                }
+            }
+        } catch (e: Exception) { }
+        val list = mutableListOf<Folder>()
+        readableDatabase.query("folders", null, null, null, null, null, "created_at ASC").use { c ->
+            while (c.moveToNext()) {
+                list.add(Folder(id = c.getLong(0), name = c.getString(1) ?: "",
+                    type = c.getString(2) ?: "movie", createdAt = c.getLong(3)))
             }
         }
         return list

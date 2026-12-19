@@ -25,6 +25,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var db: MovieDb
     private lateinit var continueAdapter: MovieAdapter
     private lateinit var recentAdapter: MovieAdapter
+    private lateinit var foldersAdapter: FolderAdapter
     private lateinit var libraryAdapter: MovieAdapter
     private lateinit var continueRv: RecyclerView
     private lateinit var emptyText: TextView
@@ -94,6 +95,11 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.batchWatchlistBtn).setOnClickListener { batchWatchlist() }
         findViewById<Button>(R.id.batchDeleteBtn).setOnClickListener { batchDelete() }
         findViewById<Button>(R.id.batchCompressBtn).setOnClickListener { batchCompress() }
+        foldersAdapter = FolderAdapter(emptyList()) { f -> openFolder(f) }
+        val foldersRv: RecyclerView = findViewById(R.id.foldersRv)
+        foldersRv.adapter = foldersAdapter
+        foldersRv.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        findViewById<Button>(R.id.newFolderBtn).setOnClickListener { showCreateFolderDialog() }
         val chipsRv: RecyclerView = findViewById(R.id.chipsRv)
         chipsAdapter = GenreChipAdapter(listOf(""), "") { g -> genreFilter = g; refresh() }
         chipsRv.adapter = chipsAdapter
@@ -177,6 +183,38 @@ class MainActivity : AppCompatActivity() {
         startActivity(Intent(this, PlayerActivity::class.java).putExtra("id", m.id))
     }
 
+    private fun openFolder(f: Folder) {
+        val target = if (f.type == "short") ShortsActivity::class.java else FolderActivity::class.java
+        startActivity(Intent(this, target).putExtra("folderId", f.id))
+    }
+
+    private fun showCreateFolderDialog() {
+        val container = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(48, 24, 48, 8)
+        }
+        val nameInput = android.widget.EditText(this).apply { hint = "Folder name (e.g. MARVEL)" }
+        val radioGroup = android.widget.RadioGroup(this)
+        val movieRadio = android.widget.RadioButton(this).apply { text = "🎬 Movies folder"; id = 1 }
+        val shortRadio = android.widget.RadioButton(this).apply { text = "⚡ Shorts folder (vertical swipe feed)"; id = 2 }
+        radioGroup.addView(movieRadio); radioGroup.addView(shortRadio)
+        movieRadio.isChecked = true
+        container.addView(nameInput); container.addView(radioGroup)
+        AlertDialog.Builder(this)
+            .setTitle("New folder")
+            .setView(container)
+            .setPositiveButton("Create") { _, _ ->
+                val name = nameInput.text.toString().trim()
+                if (name.isEmpty()) { Toast.makeText(this, "Give the folder a name", Toast.LENGTH_SHORT).show(); return@setPositiveButton }
+                val type = if (shortRadio.isChecked) "short" else "movie"
+                val id = db.createFolder(name, type)
+                refresh()
+                openFolder(Folder(id = id, name = name, type = type))
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     private fun openDetail(m: Movie) {
         startActivity(Intent(this, DetailActivity::class.java).putExtra("id", m.id))
     }
@@ -202,6 +240,9 @@ class MainActivity : AppCompatActivity() {
         val cont = all.filter { it.posMs > 5000 && (it.durationMs == 0L || it.posMs < it.durationMs * 0.97) }
             .sortedByDescending { it.updatedAt }
         continueAdapter.submit(cont)
+        val folderList = db.folders()
+        val counts = all.groupBy { it.folderId }.mapValues { it.value.size }
+        foldersAdapter.submit(folderList, counts)
         recentAdapter.submit(all.sortedByDescending { it.addedAt }.take(10))
         val recentRv: RecyclerView = findViewById(R.id.recentRv)
         recentRv.visibility = if (all.isEmpty()) View.GONE else View.VISIBLE

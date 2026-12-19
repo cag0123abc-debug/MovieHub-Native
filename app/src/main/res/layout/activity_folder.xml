@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="14dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/folderNameText" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Folder" android:textSize="24sp" android:textStyle="bold" android:textColor="@color/textPrimary" android:maxLines="1" android:ellipsize="end"/>
+        <Button android:id="@+id/watchBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="▶ Watch" android:textAllCaps="false" android:textColor="#FFFFFF" android:background="@drawable/bg_primary_btn"/>
+    </LinearLayout>
+    <TextView android:id="@+id/folderMetaText" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/textSecondary"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
+        <Button android:id="@+id/addExistingBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="+ Add movies" android:textAllCaps="false" android:textColor="#FFFFFF" android:background="@drawable/bg_primary_btn"/>
+        <Button android:id="@+id/importNewBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="Import new" android:textAllCaps="false" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
+        <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
+        <Button android:id="@+id/renameBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Rename" android:textAllCaps="false" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
+        <Button android:id="@+id/deleteFolderBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="Delete folder" android:textAllCaps="false" android:textColor="#FF6B81" android:background="@drawable/bg_ghost_btn"/>
+    </LinearLayout>
+    <TextView android:id="@+id/folderHint" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Tap to play · hold for details" android:textSize="12sp" android:textColor="@color/textSecondary"/>
+    <androidx.recyclerview.widget.RecyclerView android:id="@+id/folderRv" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="8dp" android:clipToPadding="false"/>
+    <TextView android:id="@+id/folderEmpty" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:padding="20dp" android:textColor="@color/textSecondary" android:text="This folder is empty.\nAdd movies or import new ones above."/>
+</LinearLayout>

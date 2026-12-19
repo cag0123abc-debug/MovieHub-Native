@@ -103,3 +103,30 @@ class GenreChipAdapter(
         h.chip.setOnClickListener { onSelect(g) }
     }
 }
+
+class FolderAdapter(
+    private var items: List<Folder>,
+    private var counts: Map<Long, Int> = emptyMap(),
+    private val onClick: (Folder) -> Unit
+) : RecyclerView.Adapter<FolderAdapter.VH>() {
+    class VH(v: View) : RecyclerView.ViewHolder(v) {
+        val icon: TextView = v.findViewById(R.id.folderIcon)
+        val name: TextView = v.findViewById(R.id.folderName)
+        val sub: TextView = v.findViewById(R.id.folderSub)
+    }
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH =
+        VH(LayoutInflater.from(parent.context).inflate(R.layout.item_folder, parent, false))
+    override fun getItemCount() = items.size
+    fun submit(newItems: List<Folder>, newCounts: Map<Long, Int>) {
+        items = newItems; counts = newCounts; notifyDataSetChanged()
+    }
+    override fun onBindViewHolder(h: VH, pos: Int) {
+        val f = items[pos]
+        val isShort = f.type == "short"
+        h.icon.text = if (isShort) "⚡" else "🎬"
+        h.name.text = f.name
+        val n = counts[f.id] ?: 0
+        h.sub.text = (if (isShort) "Shorts" else "Movies") + " · " + n + if (n == 1) " item" else " items"
+        h.itemView.setOnClickListener { onClick(f) }
+    }
+}
