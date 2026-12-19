@@ -221,6 +221,12 @@ class TransferActivity : Activity() {
         output.write(body); output.flush()
     }
 
+    override fun onStop() {
+        // Do not leave the local upload server running after the user leaves this screen.
+        stopReceiver()
+        super.onStop()
+    }
+
     override fun onDestroy() {
         stopReceiver()
         super.onDestroy()
