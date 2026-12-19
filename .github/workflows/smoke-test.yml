@@ -7,6 +7,7 @@ on:
       - '.github/workflows/smoke-test.yml'
       - 'app/src/androidTest/**'
       - 'app/build.gradle'
+      - 'app/src/main/**'
 permissions:
   contents: read
 jobs:
