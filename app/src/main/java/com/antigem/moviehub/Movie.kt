@@ -34,7 +34,7 @@ data class Folder(
     var createdAt: Long = System.currentTimeMillis()
 )
 
-class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null, 4) {
+class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null, 5) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE movies(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -43,7 +43,8 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
             hash TEXT, added_at INTEGER, updated_at INTEGER,
             pos_ms INTEGER DEFAULT 0, duration_ms INTEGER DEFAULT 0, watchlist INTEGER DEFAULT 0,
             source_uri TEXT, original_deleted INTEGER DEFAULT 1,
-            favorite INTEGER DEFAULT 0, user_rating INTEGER DEFAULT 0)""")
+            favorite INTEGER DEFAULT 0, user_rating INTEGER DEFAULT 0,
+            folder_id INTEGER DEFAULT 0)""")
         db.execSQL("CREATE INDEX idx_hash ON movies(hash)")
         db.execSQL("CREATE TABLE folders(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, type TEXT DEFAULT 'movie', created_at INTEGER)")
     }
@@ -59,6 +60,10 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
         if (old < 4) {
             try { db.execSQL("ALTER TABLE movies ADD COLUMN folder_id INTEGER DEFAULT 0") } catch (e: Exception) { }
             try { db.execSQL("CREATE TABLE IF NOT EXISTS folders(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, type TEXT DEFAULT 'movie', created_at INTEGER)") } catch (e: Exception) { }
+        }
+        if (old < 5) {
+            // v4 fresh installs were created without folder_id (bug) - add it now
+            try { db.execSQL("ALTER TABLE movies ADD COLUMN folder_id INTEGER DEFAULT 0") } catch (e: Exception) { }
         }
     }
 
@@ -137,15 +142,10 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
     fun moviesInFolder(folderId: Long): List<Movie> = all().filter { it.folderId == folderId }
     fun folders(): List<Folder> {
         try {
-            readableDatabase.query("folders", null, null, null, null, null, "created_at ASC").use { c ->
-                if (c.count == 0) {
-                    val list = mutableListOf<Folder>()
-                    list.add(Folder(createFolder("Movies", "movie")))
-                    list.add(Folder(createFolder("Shorts", "short")))
-                    return list.mapIndexed { idx, f ->
-                        f.apply { name = if (idx == 0) "Movies" else "Shorts"; type = if (idx == 0) "movie" else "short" }
-                    }
-                }
+            val count = readableDatabase.query("folders", null, null, null, null, null).use { it.count }
+            if (count == 0) {
+                createFolder("Movies", "movie")
+                createFolder("Shorts", "short")
             }
         } catch (e: Exception) { }
         val list = mutableListOf<Folder>()
