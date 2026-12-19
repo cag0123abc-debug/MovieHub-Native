@@ -71,7 +71,7 @@ class PlayerActivity : AppCompatActivity() {
 
         // Speed button (top right)
         val sBtn = Button(this).apply {
-            text = "1.0×"; textAllCaps = false
+            text = "1.0×"; isAllCaps = false
             setTextColor(0xFFFFFFFF.toInt())
             background = resources.getDrawable(R.drawable.bg_ghost_btn, null)
             layoutParams = FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { setMargins(24) }
@@ -88,7 +88,7 @@ class PlayerActivity : AppCompatActivity() {
         }
         fun ctrlBtn(label: String, action: () -> Unit): Button {
             val b = Button(this@PlayerActivity).apply {
-                text = label; textAllCaps = false
+                text = label; isAllCaps = false
                 setTextColor(0xFFFFFFFF.toInt())
                 background = resources.getDrawable(R.drawable.bg_ghost_btn, null)
                 setOnClickListener { action() }
