@@ -372,7 +372,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(48, 24, 48, 8)
         }
         container.addView(TextView(this).apply {
-            text = msg + "\n\nTip: open a movie to delete it and reclaim space."
+            text = msg + "\n\nTip: move movies to Recently Deleted, then permanently delete them there to reclaim space."
             setTextColor(0xFF333333.toInt())
         })
         fun actionBtn(label: String, action: () -> Unit): Button {
