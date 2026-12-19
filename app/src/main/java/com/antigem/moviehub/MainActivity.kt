@@ -57,11 +57,11 @@ class MainActivity : AppCompatActivity() {
             else importUris(videos)
         }
     }
-    private val createBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) exportMetadata(uri)
+    private val createBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) exportLibraryBackup(uri)
     }
-    private val pickBackup = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) restoreBackup(uri)
+    private val pickBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) restoreLibraryBackup(uri)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -292,6 +292,7 @@ class MainActivity : AppCompatActivity() {
         dialog.show()
         var ok = 0; var dup = 0; var failed = 0; var keptOriginals = 0
         val errors = mutableListOf<String>()
+        val failedUris = mutableListOf<Uri>()
         Thread {
             uris.forEachIndexed { idx, uri ->
                 try {
@@ -314,6 +315,7 @@ class MainActivity : AppCompatActivity() {
                     }
                 } catch (e: Throwable) {
                     failed++
+                    synchronized(failedUris) { failedUris.add(uri) }
                     val detail = "${e.javaClass.simpleName}: ${e.message ?: "no message"}"
                     synchronized(errors) { errors.add(detail) }
                     runOnUiThread { status.text = "Error: $detail" }
@@ -335,7 +337,11 @@ class MainActivity : AppCompatActivity() {
                     AlertDialog.Builder(this)
                         .setTitle("Import had problems")
                         .setMessage(full)
-                        .setPositiveButton("OK", null)
+                        .setPositiveButton("Retry failed (${failedUris.size})") { _, _ ->
+                            val retry = synchronized(failedUris) { failedUris.toList() }
+                            if (retry.isNotEmpty()) importUris(retry)
+                        }
+                        .setNegativeButton("Close", null)
                         .show()
                 } else {
                     Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
@@ -366,55 +372,69 @@ class MainActivity : AppCompatActivity() {
         }
         val dialog = AlertDialog.Builder(this).setTitle("Storage").setView(container)
             .setNegativeButton("Close", null).create()
-        actionBtn("Export library backup (JSON)") { dialog.dismiss(); createBackup.launch("moviehub-backup.json") }
-        actionBtn("Restore backup (JSON)") { dialog.dismiss(); pickBackup.launch("application/json") }
+        actionBtn("Export full library backup (.zip)") { dialog.dismiss(); createBackup.launch("MovieHub-library-backup.zip") }
+        actionBtn("Restore library backup (.zip)") { dialog.dismiss(); pickBackup.launch(arrayOf("application/zip", "application/x-zip-compressed")) }
         actionBtn("Cleanup center") { dialog.dismiss(); startActivity(Intent(this, CleanupActivity::class.java)) }
         dialog.show()
     }
 
-    private fun restoreBackup(uri: Uri) {
+    private fun exportLibraryBackup(uri: Uri) {
+        val dialogView = layoutInflater.inflate(R.layout.dialog_progress, null)
+        val status = dialogView.findViewById<TextView>(R.id.status)
+        val bar = dialogView.findViewById<ProgressBar>(R.id.bar)
+        val dialog = AlertDialog.Builder(this).setTitle("Creating full library backup")
+            .setView(dialogView).setCancelable(false).create()
+        dialog.show()
         Thread {
-            var restored = 0; var skipped = 0
             try {
-                val text = contentResolver.openInputStream(uri)?.bufferedReader()?.readText() ?: ""
-                val arr = JSONArray(text)
-                for (i in 0 until arr.length()) {
-                    val o = arr.optJSONObject(i) ?: continue
-                    val hash = o.optString("hash")
-                    val existing = if (hash.isNotEmpty()) db.byHash(hash) else null
-                    if (existing != null) {
-                        if (o.has("title")) existing.title = o.optString("title")
-                        if (o.has("synopsis")) existing.synopsis = o.optString("synopsis")
-                        if (o.has("genre")) existing.genre = o.optString("genre")
-                        if (o.has("year")) existing.year = o.optString("year")
-                        if (o.has("posMs")) existing.posMs = o.optLong("posMs")
-                        if (o.has("durationMs")) existing.durationMs = o.optLong("durationMs")
-                        if (o.has("watchlist")) existing.watchlist = o.optInt("watchlist")
-                        if (o.has("favorite")) existing.favorite = o.optInt("favorite")
-                        if (o.has("userRating")) existing.userRating = o.optInt("userRating")
-                        db.update(existing); restored++
-                    } else if (hash.isNotEmpty()) {
-                        val file = MovieStorage.moviesDir(this).listFiles()
-                            ?.firstOrNull { it.name.startsWith(hash) }
-                        if (file != null) {
-                            db.insert(Movie(title = o.optString("title", "Restored movie"),
-                                synopsis = o.optString("synopsis"), genre = o.optString("genre"),
-                                year = o.optString("year"), filePath = file.absolutePath,
-                                sizeBytes = file.length(), hash = hash,
-                                posMs = o.optLong("posMs"), durationMs = o.optLong("durationMs"),
-                                watchlist = o.optInt("watchlist"), favorite = o.optInt("favorite"),
-                                userRating = o.optInt("userRating")))
-                            restored++
-                        } else skipped++
-                    } else skipped++
+                val result = LibraryBackup.export(this, db, uri) { message ->
+                    runOnUiThread { status.text = message; bar.isIndeterminate = true }
                 }
-            } catch (e: Exception) { }
-            runOnUiThread {
-                refresh()
-                Toast.makeText(this, "Backup restored: $restored movie(s)" +
-                    if (skipped > 0) ", skipped $skipped (file not found)" else "", Toast.LENGTH_LONG).show()
+                runOnUiThread {
+                    dialog.dismiss()
+                    Toast.makeText(this, "Backup complete: ${result.movies} movies, ${MovieStorage.humanSize(result.bytes)} of media", Toast.LENGTH_LONG).show()
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    dialog.dismiss()
+                    AlertDialog.Builder(this).setTitle("Backup failed")
+                        .setMessage(e.message ?: "The library backup could not be completed.")
+                        .setPositiveButton("OK", null).show()
+                }
             }
         }.start()
+    }
+
+    private fun restoreLibraryBackup(uri: Uri) {
+        AlertDialog.Builder(this).setTitle("Restore library backup?")
+            .setMessage("MovieHub will merge the backup into your current library. Existing movies will not be deleted or overwritten. Matching movies will have their saved details and viewing progress updated.")
+            .setPositiveButton("Restore") { _, _ ->
+                val dialogView = layoutInflater.inflate(R.layout.dialog_progress, null)
+                val status = dialogView.findViewById<TextView>(R.id.status)
+                val bar = dialogView.findViewById<ProgressBar>(R.id.bar)
+                val dialog = AlertDialog.Builder(this).setTitle("Restoring library")
+                    .setView(dialogView).setCancelable(false).create()
+                dialog.show()
+                Thread {
+                    try {
+                        val result = LibraryBackup.restore(this, db, uri) { message ->
+                            runOnUiThread { status.text = message; bar.isIndeterminate = true }
+                        }
+                        runOnUiThread {
+                            dialog.dismiss(); refresh()
+                            Toast.makeText(this, "Restore complete: ${result.movies} new movies added; ${MovieStorage.humanSize(result.bytes)} copied", Toast.LENGTH_LONG).show()
+                        }
+                    } catch (e: Exception) {
+                        runOnUiThread {
+                            dialog.dismiss()
+                            AlertDialog.Builder(this).setTitle("Restore failed")
+                                .setMessage(e.message ?: "The backup could not be restored.")
+                                .setPositiveButton("OK", null).show()
+                        }
+                    }
+                }.start()
+            }
+            .setNegativeButton("Cancel", null).show()
     }
 
     private fun updateBatchBar(count: Int) {
