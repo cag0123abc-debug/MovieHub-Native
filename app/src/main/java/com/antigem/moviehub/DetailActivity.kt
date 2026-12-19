@@ -57,17 +57,11 @@ class DetailActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.saveBtn).setOnClickListener { saveFields(); Toast.makeText(this, "Saved", Toast.LENGTH_SHORT).show(); finish() }
         findViewById<Button>(R.id.deleteBtn).setOnClickListener {
-            AlertDialog.Builder(this).setTitle("Remove movie from MovieHub?")
-                .setMessage("This deletes only MovieHub's private copy (${MovieStorage.humanSize(m.sizeBytes)}) and its poster. Any original file outside MovieHub will be left untouched.")
-                .setPositiveButton("Delete MovieHub copy") { _, _ ->
-                    val video = File(m.filePath)
-                    val removed = try { !video.exists() || video.delete() } catch (e: Exception) { false }
-                    if (!removed) {
-                        Toast.makeText(this, "Could not delete the MovieHub copy. The library entry was kept.", Toast.LENGTH_LONG).show()
-                        return@setPositiveButton
-                    }
-                    try { m.posterPath?.let { File(it).delete() } } catch (e: Exception) { }
-                    db.delete(m.id)
+            AlertDialog.Builder(this).setTitle("Move movie to Recently Deleted?")
+                .setMessage("The movie and poster will be hidden from your library but kept safely inside MovieHub. You can restore it later or permanently delete it from Recently Deleted. Any original file outside MovieHub will be left untouched.")
+                .setPositiveButton("Move to Recently Deleted") { _, _ ->
+                    db.moveToRecentlyDeleted(m.id)
+                    Toast.makeText(this, "Moved to Recently Deleted", Toast.LENGTH_SHORT).show()
                     finish()
                 }
                 .setNegativeButton("Cancel", null).show()
