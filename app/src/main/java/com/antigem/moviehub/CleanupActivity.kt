@@ -192,10 +192,10 @@ class CleanupActivity : AppCompatActivity() {
                 runOnUiThread { status.text = "Shrinking ${m.title} (${idx + 1}/${movies.size})…"; bar.progress = 0 }
                 val before = m.sizeBytes
                 val ok = try {
-                    MovieStorage.shrinkMovie(this, m, preset) { p -> runOnUiThread { bar.progress = p } }
+                    MovieStorage.shrinkMovie(this, db, m, preset) { p -> runOnUiThread { bar.progress = p } }
                 } catch (e: Exception) { false }
                 if (ok) {
-                    db.update(m); savedTotal += (before - m.sizeBytes); shrunk++
+                    savedTotal += (before - m.sizeBytes); shrunk++
                 }
             }
             runOnUiThread {
