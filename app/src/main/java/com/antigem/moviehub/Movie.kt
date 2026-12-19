@@ -134,7 +134,19 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
         }
         writableDatabase.update("movies", v, "id=?", arrayOf(id.toString()))
     }
-    fun delete(id: Long) { writableDatabase.delete("movies", "id=?", arrayOf(id.toString())) }
+    fun delete(id: Long) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            // Permanently deleting media also removes its private notes and orphanable watch sessions.
+            db.delete("movie_notes", "movie_id=?", arrayOf(id.toString()))
+            db.delete("watch_history", "movie_id=?", arrayOf(id.toString()))
+            db.delete("movies", "id=?", arrayOf(id.toString()))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
     fun moveToRecentlyDeleted(id: Long) {
         val v = ContentValues().apply { put("deleted_at", System.currentTimeMillis()) }
         writableDatabase.update("movies", v, "id=?", arrayOf(id.toString()))
