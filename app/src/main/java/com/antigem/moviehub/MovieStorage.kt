@@ -150,7 +150,7 @@ object MovieStorage {
         var workingExt = ext
         if (preset != CompressPreset.OFF) {
             val outTmp = File(tmpDir(ctx), "compressed_${System.currentTimeMillis()}.mp4")
-            val ok = try { transcodeSmaller(ctx, part, outTmp, preset) { p -> onProgress(50 + p / 2) } } catch (e: Exception) { false }
+            val ok = try { transcodeSmaller(ctx, part, outTmp, preset) { p -> onProgress(50 + p / 2) } } catch (e: Throwable) { false }
             if (ok && outTmp.length() in 1 until part.length()) {
                 part.delete(); working = outTmp; workingExt = "mp4"
             } else {
@@ -205,26 +205,19 @@ object MovieStorage {
                 }
             })
             .build()
-        val poll = Thread {
-            val holder = ProgressHolder()
-            while (latch.count > 0) {
-                try {
-                    if (transformer.getProgress(holder) == Transformer.PROGRESS_STATE_AVAILABLE) {
-                        onProgress(holder.progress)
-                    }
-                } catch (e: Exception) { }
-                try { Thread.sleep(300) } catch (e: InterruptedException) { break }
-            }
-        }
-        poll.isDaemon = true; poll.start()
+        onProgress(0)
         val itemBuilder = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(src)))
         val srcH = sourceDisplayHeight(ctx, src)
         if (preset.height > 0 && srcH > preset.height) {
             itemBuilder.setEffects(Effects(listOf(), listOf(Presentation.createForHeight(preset.height))))
         }
         transformer.start(itemBuilder.build(), dest.absolutePath)
-        latch.await()
-        try { poll.join(2000) } catch (e: Exception) { }
+        val finished = latch.await(20, java.util.concurrent.TimeUnit.MINUTES)
+        if (!finished) {
+            try { transformer.cancel() } catch (e: Throwable) { }
+            return false
+        }
+        onProgress(100)
         return success.get() && dest.exists() && dest.length() > 0
     }
 
@@ -233,7 +226,7 @@ object MovieStorage {
         val src = File(m.filePath)
         if (!src.exists()) return false
         val tmp = File(tmpDir(ctx), "shrink_${m.id}_${System.currentTimeMillis()}.mp4")
-        val ok = try { transcodeSmaller(ctx, src, tmp, preset, onProgress) } catch (e: Exception) { false }
+        val ok = try { transcodeSmaller(ctx, src, tmp, preset, onProgress) } catch (e: Throwable) { false }
         if (!ok || tmp.length() !in 1 until src.length()) { tmp.delete(); return false }
         val newHash = sha256(tmp)
         val dest = File(moviesDir(ctx), "$newHash.mp4")

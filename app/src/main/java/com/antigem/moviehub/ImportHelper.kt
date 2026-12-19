@@ -23,14 +23,15 @@ object ImportHelper {
             .setView(dialogView).setCancelable(false).create()
         dialog.show()
         var ok = 0; var dup = 0; var failed = 0; var kept = 0
+        val errors = mutableListOf<String>()
         Thread {
             uris.forEachIndexed { idx, uri ->
-                val est = MovieStorage.estimateCompressedSize(activity, uri, preset)
-                activity.runOnUiThread {
-                    status.text = "Importing ${idx + 1}/${uris.size}" +
-                        if (est != null) " · ~$est at ${preset.label}" else "…"
-                }
                 try {
+                    val est = MovieStorage.estimateCompressedSize(activity, uri, preset)
+                    activity.runOnUiThread {
+                        status.text = "Importing ${idx + 1}/${uris.size}" +
+                            if (est != null) " · ~$est at ${preset.label}" else "…"
+                    }
                     val res = MovieStorage.importUri(activity, uri, preset) { pct ->
                         activity.runOnUiThread { if (pct >= 0) bar.progress = pct }
                     }
@@ -51,7 +52,12 @@ object ImportHelper {
                             folderId = folderId))
                         ok++; if (!res.originalDeleted) kept++
                     }
-                } catch (e: Exception) { failed++ }
+                } catch (e: Throwable) {
+                    failed++
+                    val detail = "${e.javaClass.simpleName}: ${e.message ?: "no message"}"
+                    synchronized(errors) { errors.add(detail) }
+                    activity.runOnUiThread { status.text = "Error: $detail" }
+                }
             }
             activity.runOnUiThread {
                 dialog.dismiss()
@@ -61,7 +67,17 @@ object ImportHelper {
                     if (failed > 0) append("\nFailed: $failed")
                     if (kept > 0) append("\n$kept original(s) kept (Android would not delete them)")
                 }
-                Toast.makeText(activity, msg, Toast.LENGTH_LONG).show()
+                if (failed > 0) {
+                    val full = msg + "\n\nDetails:\n" + errors.joinToString("\n\n")
+                    try { java.io.File(activity.filesDir, "import_errors.txt").writeText(full) } catch (e: Exception) { }
+                    AlertDialog.Builder(activity)
+                        .setTitle("Import had problems")
+                        .setMessage(full)
+                        .setPositiveButton("OK", null)
+                        .show()
+                } else {
+                    Toast.makeText(activity, msg, Toast.LENGTH_LONG).show()
+                }
                 onDone()
             }
         }.start()

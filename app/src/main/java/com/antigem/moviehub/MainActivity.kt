@@ -290,14 +290,15 @@ class MainActivity : AppCompatActivity() {
             .setCancelable(false).create()
         dialog.show()
         var ok = 0; var dup = 0; var failed = 0; var keptOriginals = 0
+        val errors = mutableListOf<String>()
         Thread {
             uris.forEachIndexed { idx, uri ->
-                val est = MovieStorage.estimateCompressedSize(this, uri, preset)
-                runOnUiThread {
-                    status.text = "Importing ${idx + 1}/${uris.size}" +
-                        if (est != null) " · ~$est at ${preset.label}" else "…"
-                }
                 try {
+                    val est = MovieStorage.estimateCompressedSize(this, uri, preset)
+                    runOnUiThread {
+                        status.text = "Importing ${idx + 1}/${uris.size}" +
+                            if (est != null) " · ~$est at ${preset.label}" else "…"
+                    }
                     val res = MovieStorage.importUri(this, uri, preset) { pct ->
                         runOnUiThread { if (pct >= 0) bar.progress = pct }
                     }
@@ -310,9 +311,11 @@ class MainActivity : AppCompatActivity() {
                             sourceUri = uri.toString(), originalDeleted = if (res.originalDeleted) 1 else 0))
                         ok++; if (!res.originalDeleted) keptOriginals++
                     }
-                } catch (e: Exception) {
+                } catch (e: Throwable) {
                     failed++
-                    runOnUiThread { status.text = "Error: ${e.message}" }
+                    val detail = "${e.javaClass.simpleName}: ${e.message ?: "no message"}"
+                    synchronized(errors) { errors.add(detail) }
+                    runOnUiThread { status.text = "Error: $detail" }
                 }
             }
             runOnUiThread {
@@ -323,7 +326,19 @@ class MainActivity : AppCompatActivity() {
                     if (failed > 0) append("\nFailed: $failed")
                     if (keptOriginals > 0) append("\nNote: $keptOriginals original file(s) could not be deleted by Android and were kept (extra space used).")
                 }
-                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                if (failed > 0) {
+                    val full = msg + "\n\nDetails:\n" + errors.joinToString("\n\n")
+                    try {
+                        java.io.File(filesDir, "import_errors.txt").writeText(full)
+                    } catch (e: Exception) { }
+                    AlertDialog.Builder(this)
+                        .setTitle("Import had problems")
+                        .setMessage(full)
+                        .setPositiveButton("OK", null)
+                        .show()
+                } else {
+                    Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                }
             }
         }.start()
     }
