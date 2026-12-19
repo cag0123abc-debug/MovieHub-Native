@@ -38,6 +38,12 @@ object LibraryBackup {
             val missing = movies.size - validMovies.size
             throw IllegalStateException("$missing movie file(s) are missing. Run Cleanup Center and repair/remove those entries before creating a complete backup.")
         }
+        val indexedPaths = movies.map { File(it.filePath).absolutePath }.toSet()
+        val orphanCount = MovieStorage.moviesDir(context).listFiles()
+            ?.count { it.isFile && it.absolutePath !in indexedPaths } ?: 0
+        if (orphanCount > 0) {
+            throw IllegalStateException("$orphanCount unlisted video file(s) were found. Recover them in Cleanup Center before creating a complete backup.")
+        }
         val backupHashes = validMovies.associate { it.id to sha256(File(it.filePath)) }
         validMovies.forEach { movie ->
             val backupHash = backupHashes.getValue(movie.id)
