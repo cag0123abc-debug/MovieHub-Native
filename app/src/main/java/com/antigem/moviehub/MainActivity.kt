@@ -133,6 +133,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.tvShowsBtn).setOnClickListener { startActivity(Intent(this, ShowLibraryActivity::class.java)) }
         findViewById<Button>(R.id.statsBtn).setOnClickListener { showViewingStats() }
         findViewById<Button>(R.id.customizeHomeBtn).setOnClickListener { showHomeCustomization() }
+        findViewById<Button>(R.id.transferBtn).setOnClickListener { startActivity(Intent(this, TransferActivity::class.java)) }
         findViewById<Button>(R.id.folderBtn).setOnClickListener { pickFolder.launch(null) }
         val prefs = getSharedPreferences("moviehub", MODE_PRIVATE)
         val presetSpinner = findViewById<android.widget.Spinner>(R.id.presetSpinner)
