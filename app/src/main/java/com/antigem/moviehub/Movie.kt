@@ -106,7 +106,7 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
     }
     fun recentlyDeleted(): List<Movie> = all(includeDeleted = true).filter { it.deletedAt > 0 }
     fun byId(id: Long): Movie? = all().firstOrNull { it.id == id }
-    fun byHash(hash: String): Movie? = all().firstOrNull { it.hash == hash && hash.isNotEmpty() }
+    fun byHash(hash: String): Movie? = all(includeDeleted = true).firstOrNull { it.hash == hash && hash.isNotEmpty() }
     fun all(includeDeleted: Boolean = false): List<Movie> {
         val list = mutableListOf<Movie>(); val db = readableDatabase
         val selection = if (includeDeleted) null else "deleted_at=0"
