@@ -130,6 +130,7 @@ class MainActivity : AppCompatActivity() {
             refresh()
         }
         findViewById<Button>(R.id.storageBtn).setOnClickListener { showStorage() }
+        findViewById<Button>(R.id.tvShowsBtn).setOnClickListener { startActivity(Intent(this, ShowLibraryActivity::class.java)) }
         findViewById<Button>(R.id.folderBtn).setOnClickListener { pickFolder.launch(null) }
         val prefs = getSharedPreferences("moviehub", MODE_PRIVATE)
         val presetSpinner = findViewById<android.widget.Spinner>(R.id.presetSpinner)
