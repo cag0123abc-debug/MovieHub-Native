@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
-<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
-    <ImageView android:id="@+id/poster" android:layout_width="match_parent" android:layout_height="280dp" android:scaleType="centerCrop" android:background="@drawable/bg_poster" android:clipToOutline="true"/>
-    <TextView android:id="@+id/sizeText" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textColor="@color/textSecondary"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="22dp">
+    <ImageView android:id="@+id/poster" android:layout_width="match_parent" android:layout_height="360dp" android:scaleType="centerCrop" android:background="@drawable/bg_poster" android:clipToOutline="true"/>
+    <TextView android:id="@+id/sizeText" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:textColor="@color/textSecondary"/>
     <EditText android:id="@+id/titleInput" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:background="@drawable/bg_search" android:padding="14dp" android:textColor="@color/textPrimary" android:textColorHint="#8A94AD" android:hint="Title *" android:singleLine="true"/>
     <EditText android:id="@+id/yearInput" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:background="@drawable/bg_search" android:padding="14dp" android:textColor="@color/textPrimary" android:textColorHint="#8A94AD" android:hint="Release year (e.g. 2024)" android:inputType="number" android:singleLine="true"/>
     <LinearLayout android:id="@+id/episodeNumberRow" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:visibility="gone">
