@@ -24,7 +24,7 @@ object LibraryBackup {
     fun export(context: Context, db: MovieDb, target: Uri, progress: (String) -> Unit): Result {
         val movies = db.all(includeDeleted = true)
         val folders = db.folders()
-        val manifest = JSONObject().put("format", "moviehub-library").put("version", 3)
+        val manifest = JSONObject().put("format", "moviehub-library").put("version", 2)
             .put("createdAt", System.currentTimeMillis())
         val folderArray = JSONArray()
         folders.forEach { f ->
@@ -72,19 +72,6 @@ object LibraryBackup {
             })
         }
         manifest.put("movies", movieArray)
-        val historyArray = JSONArray()
-        db.viewingHistory().forEach { entry ->
-            historyArray.put(JSONObject().put("id", entry.id).put("movieId", entry.movieId)
-                .put("startedAt", entry.startedAt).put("watchedMs", entry.watchedMs)
-                .put("completed", entry.completed))
-        }
-        manifest.put("viewingHistory", historyArray)
-        val notesArray = JSONArray()
-        db.viewingNotes().forEach { note ->
-            notesArray.put(JSONObject().put("movieId", note.movieId).put("note", note.note)
-                .put("updatedAt", note.updatedAt))
-        }
-        manifest.put("movieNotes", notesArray)
 
         var written = 0L
         context.contentResolver.openOutputStream(target, "w")?.use { raw ->
@@ -180,7 +167,7 @@ object LibraryBackup {
                 }
             } ?: throw IllegalStateException("Could not open the selected backup")
             val root = manifest ?: throw IllegalStateException("This is not a MovieHub library backup (manifest missing)")
-            if (root.optString("format") != "moviehub-library" || root.optInt("version") !in 1..3) {
+            if (root.optString("format") != "moviehub-library" || root.optInt("version") !in 1..2) {
                 throw IllegalStateException("This MovieHub backup version is not supported")
             }
 
@@ -235,7 +222,6 @@ object LibraryBackup {
 
             var restored = 0
             var restoredBytes = 0L
-            val movieIdMap = mutableMapOf<Long, Long>()
             for (i in 0 until movieArray.length()) {
                 val item = movieArray.getJSONObject(i)
                 val hash = item.optString("hash")
@@ -298,14 +284,12 @@ object LibraryBackup {
                         existing.filePath = finalVideo.absolutePath
                         existing.sizeBytes = finalVideo.length()
                     }
-                    existing.folderId = folderId
-                    if (item.has("deletedAt")) existing.deletedAt = item.optLong("deletedAt")
+                    if (folderId > 0) existing.folderId = folderId
                     if (item.has("showId")) existing.showId = showMap[item.optLong("showId")] ?: 0L
                     if (item.has("seasonNumber")) existing.seasonNumber = item.optInt("seasonNumber")
                     if (item.has("episodeNumber")) existing.episodeNumber = item.optInt("episodeNumber")
                     if (posterDest != null) existing.posterPath = posterDest.absolutePath
                     db.update(existing)
-                    movieIdMap[item.optLong("id")] = existing.id
                     if (existingVideo == null && previousFilePath != finalVideo.absolutePath) {
                         try { File(previousFilePath).delete() } catch (_: Exception) { }
                     }
@@ -324,32 +308,8 @@ object LibraryBackup {
                         seasonNumber = item.optInt("seasonNumber"), episodeNumber = item.optInt("episodeNumber"),
                         sourceUri = null, originalDeleted = 1, deletedAt = item.optLong("deletedAt")
                     ))
-                    if (inserted > 0) {
-                        restored++
-                        movieIdMap[item.optLong("id")] = inserted
-                    } else {
-                        val matched = db.byHash(hash)
-                        if (matched != null) movieIdMap[item.optLong("id")] = matched.id
-                    }
+                    if (inserted > 0) restored++
                 }
-            }
-
-            // Restore personal data only after mapping archive movie IDs to local IDs.
-            // v1/v2 archives remain compatible and simply have no personal-data arrays.
-            val notesArray = root.optJSONArray("movieNotes") ?: JSONArray()
-            for (i in 0 until notesArray.length()) {
-                val item = notesArray.optJSONObject(i) ?: continue
-                val localId = movieIdMap[item.optLong("movieId")] ?: continue
-                db.restoreNote(localId, item.optString("note"), item.optLong("updatedAt", System.currentTimeMillis()))
-            }
-            val historyArray = root.optJSONArray("viewingHistory") ?: JSONArray()
-            for (i in 0 until historyArray.length()) {
-                val item = historyArray.optJSONObject(i) ?: continue
-                val localId = movieIdMap[item.optLong("movieId")] ?: continue
-                val startedAt = item.optLong("startedAt")
-                if (startedAt > 0L) db.restoreViewingSession(
-                    localId, startedAt, item.optLong("watchedMs"), item.optBoolean("completed")
-                )
             }
             return Result(restored, restoredBytes)
         } finally {

@@ -64,7 +64,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installCrashLogger()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         db = MovieDb(this)
@@ -133,8 +132,6 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.storageBtn).setOnClickListener { showStorage() }
         findViewById<Button>(R.id.tvShowsBtn).setOnClickListener { startActivity(Intent(this, ShowLibraryActivity::class.java)) }
         findViewById<Button>(R.id.statsBtn).setOnClickListener { showViewingStats() }
-        findViewById<Button>(R.id.customizeHomeBtn).setOnClickListener { showHomeCustomization() }
-        findViewById<Button>(R.id.transferBtn).setOnClickListener { startActivity(Intent(this, TransferActivity::class.java)) }
         findViewById<Button>(R.id.folderBtn).setOnClickListener { pickFolder.launch(null) }
         val prefs = getSharedPreferences("moviehub", MODE_PRIVATE)
         val presetSpinner = findViewById<android.widget.Spinner>(R.id.presetSpinner)
@@ -172,21 +169,6 @@ class MainActivity : AppCompatActivity() {
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) { query = s?.toString()?.trim()?.lowercase() ?: ""; refresh() }
             override fun afterTextChanged(s: Editable?) {}
         })
-    }
-
-    private fun installCrashLogger() {
-        val previous = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            try {
-                val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
-                    .format(java.util.Date())
-                val log = "=== $stamp (${thread.name}) ===\n" +
-                    android.util.Log.getStackTraceString(error) + "\n"
-                try { getExternalFilesDir(null)?.let { it.mkdirs(); java.io.File(it, "crash.log").appendText(log) } } catch (e: Throwable) { }
-                try { java.io.File(filesDir, "crash.log").appendText(log) } catch (e: Throwable) { }
-            } catch (e: Throwable) { }
-            previous?.uncaughtException(thread, error)
-        }
     }
 
     override fun onResume() {
@@ -273,7 +255,6 @@ class MainActivity : AppCompatActivity() {
         continueRv.visibility = if (cont.isEmpty()) View.GONE else View.VISIBLE
         findViewById<View>(R.id.continueLabel).visibility = continueRv.visibility
         emptyText.visibility = if (movieItems.isEmpty()) View.VISIBLE else View.GONE
-        applyHomeLayoutPreferences()
     }
 
     private fun updateHero(f: Movie?) {
@@ -384,6 +365,7 @@ class MainActivity : AppCompatActivity() {
         }.start()
     }
 
+
     private fun showViewingStats() {
         val s = db.viewingStats()
         fun duration(ms: Long): String {
@@ -396,41 +378,6 @@ class MainActivity : AppCompatActivity() {
         val year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
         val message = "ALL TIME\nSessions: ${s.sessions}\nCompleted sessions: ${s.completed}\nTime watched: ${duration(s.watchedMs)}\n\n$year RECAP\nSessions: ${s.yearSessions}\nTime watched: ${duration(s.yearWatchedMs)}\n\nLast watched: $last"
         AlertDialog.Builder(this).setTitle("Your MovieHub viewing stats").setMessage(message).setPositiveButton("Close", null).show()
-    }
-
-    private fun showHomeCustomization() {
-        val labels = arrayOf("Featured title", "Genre filters", "Folders", "Continue watching", "Recently added")
-        val keys = arrayOf("show_hero", "show_genres", "show_folders", "show_continue", "show_recent")
-        val prefs = getSharedPreferences("moviehub_home", MODE_PRIVATE)
-        val checked = BooleanArray(keys.size) { prefs.getBoolean(keys[it], true) }
-        AlertDialog.Builder(this).setTitle("Customize home screen")
-            .setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
-            .setPositiveButton("Save") { _, _ ->
-                val edit = prefs.edit()
-                keys.forEachIndexed { i, key -> edit.putBoolean(key, checked[i]) }
-                edit.apply()
-                applyHomeLayoutPreferences()
-                Toast.makeText(this, "Home screen updated", Toast.LENGTH_SHORT).show()
-            }.setNegativeButton("Cancel", null).show()
-    }
-
-    private fun applyHomeLayoutPreferences() {
-        if (!::db.isInitialized) return
-        val p = getSharedPreferences("moviehub_home", MODE_PRIVATE)
-        val mapping = arrayOf(
-            R.id.heroContainer to "show_hero",
-            R.id.chipsRv to "show_genres",
-            R.id.foldersRv to "show_folders"
-        )
-        mapping.forEach { (viewId, key) ->
-            findViewById<View>(viewId)?.visibility = if (p.getBoolean(key, true)) View.VISIBLE else View.GONE
-        }
-        val showContinue = p.getBoolean("show_continue", true) && continueAdapter.itemCount > 0
-        val showRecent = p.getBoolean("show_recent", true) && recentAdapter.itemCount > 0
-        findViewById<View>(R.id.continueRv)?.visibility = if (showContinue) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.continueLabel)?.visibility = if (showContinue) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.recentRv)?.visibility = if (showRecent) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.recentLabel)?.visibility = if (showRecent) View.VISIBLE else View.GONE
     }
 
     private fun showStorage() {

@@ -12,10 +12,6 @@ import android.widget.Toast
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
-import java.net.URLEncoder
-import org.json.JSONObject
 
 class DetailActivity : AppCompatActivity() {
     private lateinit var db: MovieDb
@@ -44,12 +40,10 @@ class DetailActivity : AppCompatActivity() {
         }
         findViewById<EditText>(R.id.genreInput).setText(m.genre)
         findViewById<EditText>(R.id.synopsisInput).setText(m.synopsis)
-        findViewById<EditText>(R.id.notesInput).setText(db.note(m.id))
         findViewById<CheckBox>(R.id.watchlistCheck).isChecked = m.watchlist == 1
         findViewById<CheckBox>(R.id.favoriteCheck).isChecked = m.favorite == 1
         findViewById<android.widget.RatingBar>(R.id.ratingBar).rating = m.userRating.toFloat()
         findViewById<Button>(R.id.posterBtn).setOnClickListener { showPosterPicker(m) }
-        findViewById<Button>(R.id.metadataLookupBtn).setOnClickListener { beginMetadataLookup(m) }
         updateFolderBtn(m)
         findViewById<Button>(R.id.folderBtn).setOnClickListener { showFolderPicker(m) }
 
@@ -79,52 +73,6 @@ class DetailActivity : AppCompatActivity() {
                 }
                 .setNegativeButton("Cancel", null).show()
         }
-    }
-
-    private fun beginMetadataLookup(m: Movie) {
-        val prefs = getSharedPreferences("moviehub_metadata", MODE_PRIVATE)
-        val existingKey = prefs.getString("omdb_key", "").orEmpty()
-        val keyInput = EditText(this).apply {
-            hint = "OMDb API key (free key from omdbapi.com)"
-            setSingleLine(true)
-            setText(existingKey)
-        }
-        val dialog = AlertDialog.Builder(this).setTitle("Optional metadata lookup")
-            .setMessage("MovieHub can look up the title, year, genre, and synopsis using OMDb. Your movie title will be sent to that service. An API key is required; MovieHub does not upload your video.")
-            .setView(keyInput)
-            .setPositiveButton("Continue") { _, _ ->
-                val key = keyInput.text.toString().trim()
-                if (key.isBlank()) { Toast.makeText(this, "Enter an OMDb API key to continue", Toast.LENGTH_LONG).show(); return@setPositiveButton }
-                prefs.edit().putString("omdb_key", key).apply()
-                fetchMetadata(m.title, key)
-            }.setNegativeButton("Cancel", null).create()
-        dialog.show()
-    }
-
-    private fun fetchMetadata(title: String, key: String) {
-        if (title.isBlank()) { Toast.makeText(this, "Add a title first", Toast.LENGTH_SHORT).show(); return }
-        Toast.makeText(this, "Looking up title…", Toast.LENGTH_SHORT).show()
-        Thread {
-            try {
-                val query = URLEncoder.encode(title, "UTF-8")
-                val apiKey = URLEncoder.encode(key, "UTF-8")
-                val connection = (URL("https://www.omdbapi.com/?apikey=$apiKey&t=$query&plot=short").openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"; connectTimeout = 10000; readTimeout = 10000
-                }
-                val payload = try { connection.inputStream.bufferedReader().use { it.readText() } } finally { connection.disconnect() }
-                val result = JSONObject(payload)
-                if (!result.optBoolean("Response", false)) throw IllegalStateException(result.optString("Error", "No matching title found"))
-                runOnUiThread {
-                    findViewById<EditText>(R.id.titleInput).setText(result.optString("Title", title))
-                    findViewById<EditText>(R.id.yearInput).setText(result.optString("Year", ""))
-                    findViewById<EditText>(R.id.genreInput).setText(result.optString("Genre", ""))
-                    findViewById<EditText>(R.id.synopsisInput).setText(result.optString("Plot", ""))
-                    Toast.makeText(this, "Details loaded. Review them and tap Save changes.", Toast.LENGTH_LONG).show()
-                }
-            } catch (e: Exception) {
-                runOnUiThread { Toast.makeText(this, "Metadata lookup failed: ${e.message ?: "network error"}", Toast.LENGTH_LONG).show() }
-            }
-        }.start()
     }
 
     private fun updateFolderBtn(m: Movie) {
@@ -169,7 +117,6 @@ class DetailActivity : AppCompatActivity() {
         }
         m.genre = findViewById<EditText>(R.id.genreInput).text.toString().trim()
         m.synopsis = findViewById<EditText>(R.id.synopsisInput).text.toString().trim()
-        db.saveNote(m.id, findViewById<EditText>(R.id.notesInput).text.toString())
         m.watchlist = if (findViewById<CheckBox>(R.id.watchlistCheck).isChecked) 1 else 0
         m.favorite = if (findViewById<CheckBox>(R.id.favoriteCheck).isChecked) 1 else 0
         m.userRating = findViewById<android.widget.RatingBar>(R.id.ratingBar).rating.toInt()
