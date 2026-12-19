@@ -38,6 +38,7 @@ object ImportHelper {
                     }
                     val existingMovie = db.byHash(res.hash)
                     if (existingMovie != null) {
+                        if (existingMovie.deletedAt > 0) db.restoreFromRecentlyDeleted(existingMovie.id)
                         dup++
                         if (folderId > 0 && existingMovie.folderId != folderId) {
                             db.setMovieFolder(existingMovie.id, folderId)
