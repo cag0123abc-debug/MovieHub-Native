@@ -460,21 +460,26 @@ class MainActivity : AppCompatActivity() {
     private fun batchDelete() {
         val movies = selectedMovies()
         if (movies.isEmpty()) return
-        AlertDialog.Builder(this).setTitle("Delete ${movies.size} movie(s)?")
-            .setMessage("This permanently deletes the selected movies from MovieHub and frees their space.")
-            .setPositiveButton("Delete") { _, _ ->
+        AlertDialog.Builder(this).setTitle("Remove ${movies.size} movie(s) from MovieHub?")
+            .setMessage("Only MovieHub's private copies and posters will be deleted. Original files outside MovieHub will be left untouched.")
+            .setPositiveButton("Delete MovieHub copies") { _, _ ->
                 Thread {
+                    var removed = 0
+                    var failed = 0
                     movies.forEach { m ->
-                        try { java.io.File(m.filePath).delete() } catch (e: Exception) { }
-                        try { m.posterPath?.let { java.io.File(it).delete() } } catch (e: Exception) { }
-                        if (m.originalDeleted == 0 && !m.sourceUri.isNullOrEmpty()) {
-                            try { MovieStorage.tryDeleteAndVerifyOriginal(this, Uri.parse(m.sourceUri)) } catch (e: Exception) { }
-                        }
-                        db.delete(m.id)
+                        val video = java.io.File(m.filePath)
+                        val ok = try { !video.exists() || video.delete() } catch (e: Exception) { false }
+                        if (ok) {
+                            try { m.posterPath?.let { java.io.File(it).delete() } } catch (e: Exception) { }
+                            db.delete(m.id)
+                            removed++
+                        } else failed++
                     }
                     runOnUiThread {
                         libraryAdapter.setSelectionMode(false)
-                        Toast.makeText(this, "Deleted", Toast.LENGTH_SHORT).show()
+                        val message = if (failed == 0) "Removed $removed movie(s). Original files were not touched."
+                            else "Removed $removed movie(s); $failed could not be deleted and remain in your library."
+                        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
                         refresh()
                     }
                 }.start()
