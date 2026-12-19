@@ -11,7 +11,7 @@ class MovieHubApp : Application() {
             val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
                 .format(java.util.Date())
             val marker = "=== PROCESS START $stamp ===\n"
-            getExternalFilesDir(null)?.let { File(it, "crash.log").appendText(marker) }
+            getExternalFilesDir(null)?.let { it.mkdirs(); File(it, "crash.log").appendText(marker) }
             File(filesDir, "crash.log").appendText(marker)
         } catch (e: Throwable) { }
     }
@@ -24,7 +24,7 @@ class MovieHubApp : Application() {
                     .format(java.util.Date())
                 val log = "=== CRASH $stamp (${thread.name}) ===\n" +
                     android.util.Log.getStackTraceString(error) + "\n"
-                try { getExternalFilesDir(null)?.let { File(it, "crash.log").appendText(log) } } catch (e: Throwable) { }
+                try { getExternalFilesDir(null)?.let { it.mkdirs(); File(it, "crash.log").appendText(log) } } catch (e: Throwable) { }
                 try { File(filesDir, "crash.log").appendText(log) } catch (e: Throwable) { }
             } catch (e: Throwable) { }
             previous?.uncaughtException(thread, error)

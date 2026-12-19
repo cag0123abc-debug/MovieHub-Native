@@ -182,7 +182,7 @@ class MainActivity : AppCompatActivity() {
                     .format(java.util.Date())
                 val log = "=== $stamp (${thread.name}) ===\n" +
                     android.util.Log.getStackTraceString(error) + "\n"
-                try { getExternalFilesDir(null)?.let { java.io.File(it, "crash.log").appendText(log) } } catch (e: Throwable) { }
+                try { getExternalFilesDir(null)?.let { it.mkdirs(); java.io.File(it, "crash.log").appendText(log) } } catch (e: Throwable) { }
                 try { java.io.File(filesDir, "crash.log").appendText(log) } catch (e: Throwable) { }
             } catch (e: Throwable) { }
             previous?.uncaughtException(thread, error)

@@ -47,7 +47,7 @@ data class Folder(
     var createdAt: Long = System.currentTimeMillis()
 )
 
-class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null, 10) {
+class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null, 11) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE movies(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -87,25 +87,34 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
             try { db.execSQL("ALTER TABLE movies ADD COLUMN folder_id INTEGER DEFAULT 0") } catch (e: Exception) { }
         }
         if (old < 6) {
-            db.execSQL("ALTER TABLE movies ADD COLUMN deleted_at INTEGER DEFAULT 0")
+            try { db.execSQL("ALTER TABLE movies ADD COLUMN deleted_at INTEGER DEFAULT 0") } catch (e: Exception) { }
         }
         if (old < 7) {
-            db.execSQL("ALTER TABLE movies ADD COLUMN show_id INTEGER DEFAULT 0")
-            db.execSQL("ALTER TABLE movies ADD COLUMN season_number INTEGER DEFAULT 0")
-            db.execSQL("ALTER TABLE movies ADD COLUMN episode_number INTEGER DEFAULT 0")
+            try { db.execSQL("ALTER TABLE movies ADD COLUMN show_id INTEGER DEFAULT 0") } catch (e: Exception) { }
+            try { db.execSQL("ALTER TABLE movies ADD COLUMN season_number INTEGER DEFAULT 0") } catch (e: Exception) { }
+            try { db.execSQL("ALTER TABLE movies ADD COLUMN episode_number INTEGER DEFAULT 0") } catch (e: Exception) { }
             db.execSQL("CREATE TABLE IF NOT EXISTS tv_shows(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, synopsis TEXT DEFAULT '', year TEXT DEFAULT '', poster_path TEXT, created_at INTEGER)")
-            db.execSQL("CREATE INDEX IF NOT EXISTS idx_movies_show_episode ON movies(show_id, season_number, episode_number)")
+            try { db.execSQL("CREATE INDEX IF NOT EXISTS idx_movies_show_episode ON movies(show_id, season_number, episode_number)") } catch (e: Exception) { }
         }
         if (old < 8) {
-            db.execSQL("ALTER TABLE movies ADD COLUMN intro_start_ms INTEGER DEFAULT -1")
-            db.execSQL("ALTER TABLE movies ADD COLUMN intro_end_ms INTEGER DEFAULT -1")
-            db.execSQL("ALTER TABLE movies ADD COLUMN outro_start_ms INTEGER DEFAULT -1")
-            db.execSQL("ALTER TABLE movies ADD COLUMN outro_end_ms INTEGER DEFAULT -1")
+            try { db.execSQL("ALTER TABLE movies ADD COLUMN intro_start_ms INTEGER DEFAULT -1") } catch (e: Exception) { }
+            try { db.execSQL("ALTER TABLE movies ADD COLUMN intro_end_ms INTEGER DEFAULT -1") } catch (e: Exception) { }
+            try { db.execSQL("ALTER TABLE movies ADD COLUMN outro_start_ms INTEGER DEFAULT -1") } catch (e: Exception) { }
+            try { db.execSQL("ALTER TABLE movies ADD COLUMN outro_end_ms INTEGER DEFAULT -1") } catch (e: Exception) { }
         }
         if (old < 9) {
             db.execSQL("CREATE TABLE IF NOT EXISTS watch_history(id INTEGER PRIMARY KEY AUTOINCREMENT, movie_id INTEGER NOT NULL, started_at INTEGER NOT NULL, watched_ms INTEGER DEFAULT 0, completed INTEGER DEFAULT 0)")
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_watch_history_started ON watch_history(started_at)")
             db.execSQL("CREATE TABLE IF NOT EXISTS movie_notes(movie_id INTEGER PRIMARY KEY, note TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL)")
+        }
+        if (old < 11) {
+            // Final safety net: ensure schema by inspecting the actual table,
+            // regardless of which intermediate build created the database.
+            try { ensureMovieColumns(db) } catch (e: Exception) { }
+            try { db.execSQL("CREATE TABLE IF NOT EXISTS folders(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, type TEXT DEFAULT 'movie', created_at INTEGER)") } catch (e: Exception) { }
+            try { db.execSQL("CREATE TABLE IF NOT EXISTS tv_shows(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, synopsis TEXT DEFAULT '', year TEXT DEFAULT '', poster_path TEXT, created_at INTEGER)") } catch (e: Exception) { }
+            try { db.execSQL("CREATE TABLE IF NOT EXISTS watch_history(id INTEGER PRIMARY KEY AUTOINCREMENT, movie_id INTEGER NOT NULL, started_at INTEGER NOT NULL, watched_ms INTEGER DEFAULT 0, completed INTEGER DEFAULT 0)") } catch (e: Exception) { }
+            try { db.execSQL("CREATE TABLE IF NOT EXISTS movie_notes(movie_id INTEGER PRIMARY KEY, note TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL)") } catch (e: Exception) { }
         }
         if (old < 10) {
             // Self-heal databases created by intermediate phase builds whose fresh
@@ -116,7 +125,7 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
             db.execSQL("CREATE TABLE IF NOT EXISTS watch_history(id INTEGER PRIMARY KEY AUTOINCREMENT, movie_id INTEGER NOT NULL, started_at INTEGER NOT NULL, watched_ms INTEGER DEFAULT 0, completed INTEGER DEFAULT 0)")
             db.execSQL("CREATE TABLE IF NOT EXISTS movie_notes(movie_id INTEGER PRIMARY KEY, note TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL)")
             try { db.execSQL("CREATE INDEX IF NOT EXISTS idx_hash ON movies(hash)") } catch (e: Exception) { }
-            try { db.execSQL("CREATE INDEX IF NOT EXISTS idx_movies_show_episode ON movies(show_id, season_number, episode_number)") } catch (e: Exception) { }
+            try { try { db.execSQL("CREATE INDEX IF NOT EXISTS idx_movies_show_episode ON movies(show_id, season_number, episode_number)") } catch (e: Exception) { } } catch (e: Exception) { }
             try { db.execSQL("CREATE INDEX IF NOT EXISTS idx_watch_history_started ON watch_history(started_at)") } catch (e: Exception) { }
         }
     }
@@ -199,9 +208,23 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
     fun recentlyDeleted(): List<Movie> = all(includeDeleted = true).filter { it.deletedAt > 0 }
     fun byId(id: Long): Movie? = all().firstOrNull { it.id == id }
     fun byHash(hash: String): Movie? = all(includeDeleted = true).firstOrNull { it.hash == hash && hash.isNotEmpty() }
+    private var cachedHasDeletedAt: Boolean? = null
+    private fun hasDeletedAtColumn(db: SQLiteDatabase): Boolean {
+        cachedHasDeletedAt?.let { return it }
+        val found = try {
+            var ok = false
+            db.rawQuery("PRAGMA table_info(movies)", null).use { c ->
+                while (c.moveToNext()) { if (c.getString(1) == "deleted_at") ok = true }
+            }
+            ok
+        } catch (e: Exception) { false }
+        cachedHasDeletedAt = found
+        return found
+    }
+
     fun all(includeDeleted: Boolean = false): List<Movie> {
         val list = mutableListOf<Movie>(); val db = readableDatabase
-        val selection = if (includeDeleted) null else "deleted_at=0"
+        val selection = if (includeDeleted || !hasDeletedAtColumn(db)) null else "deleted_at=0"
         db.query("movies", null, selection, null, null, null, "added_at DESC").use { c ->
             while (c.moveToNext()) {
                 list.add(Movie(
