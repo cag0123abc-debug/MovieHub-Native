@@ -25,7 +25,19 @@ data class Movie(
     var favorite: Int = 0,
     var userRating: Int = 0,
     var folderId: Long = 0,
-    var deletedAt: Long = 0
+    var deletedAt: Long = 0,
+    var showId: Long = 0,
+    var seasonNumber: Int = 0,
+    var episodeNumber: Int = 0
+)
+
+data class TvShow(
+    var id: Long = 0,
+    var title: String = "",
+    var synopsis: String = "",
+    var year: String = "",
+    var posterPath: String? = null,
+    var createdAt: Long = System.currentTimeMillis()
 )
 
 data class Folder(
@@ -35,7 +47,7 @@ data class Folder(
     var createdAt: Long = System.currentTimeMillis()
 )
 
-class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null, 6) {
+class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null, 7) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE movies(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -45,9 +57,12 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
             pos_ms INTEGER DEFAULT 0, duration_ms INTEGER DEFAULT 0, watchlist INTEGER DEFAULT 0,
             source_uri TEXT, original_deleted INTEGER DEFAULT 1,
             favorite INTEGER DEFAULT 0, user_rating INTEGER DEFAULT 0,
-            folder_id INTEGER DEFAULT 0, deleted_at INTEGER DEFAULT 0)""")
+            folder_id INTEGER DEFAULT 0, deleted_at INTEGER DEFAULT 0,
+            show_id INTEGER DEFAULT 0, season_number INTEGER DEFAULT 0, episode_number INTEGER DEFAULT 0)""")
         db.execSQL("CREATE INDEX idx_hash ON movies(hash)")
         db.execSQL("CREATE TABLE folders(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, type TEXT DEFAULT 'movie', created_at INTEGER)")
+        db.execSQL("CREATE TABLE tv_shows(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, synopsis TEXT DEFAULT '', year TEXT DEFAULT '', poster_path TEXT, created_at INTEGER)")
+        db.execSQL("CREATE INDEX idx_movies_show_episode ON movies(show_id, season_number, episode_number)")
     }
     override fun onUpgrade(db: SQLiteDatabase, old: Int, new: Int) {
         if (old < 2) {
@@ -69,6 +84,13 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
         if (old < 6) {
             db.execSQL("ALTER TABLE movies ADD COLUMN deleted_at INTEGER DEFAULT 0")
         }
+        if (old < 7) {
+            db.execSQL("ALTER TABLE movies ADD COLUMN show_id INTEGER DEFAULT 0")
+            db.execSQL("ALTER TABLE movies ADD COLUMN season_number INTEGER DEFAULT 0")
+            db.execSQL("ALTER TABLE movies ADD COLUMN episode_number INTEGER DEFAULT 0")
+            db.execSQL("CREATE TABLE IF NOT EXISTS tv_shows(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, synopsis TEXT DEFAULT '', year TEXT DEFAULT '', poster_path TEXT, created_at INTEGER)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_movies_show_episode ON movies(show_id, season_number, episode_number)")
+        }
     }
 
     private fun Movie.toValues() = ContentValues().apply {
@@ -78,7 +100,8 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
         put("pos_ms", posMs); put("duration_ms", durationMs); put("watchlist", watchlist)
         put("source_uri", sourceUri); put("original_deleted", originalDeleted)
         put("favorite", favorite); put("user_rating", userRating); put("folder_id", folderId)
-        put("deleted_at", deletedAt)
+        put("deleted_at", deletedAt); put("show_id", showId)
+        put("season_number", seasonNumber); put("episode_number", episodeNumber)
     }
     fun insert(m: Movie): Long {
         val id = writableDatabase.insertWithOnConflict("movies", null, m.toValues(), SQLiteDatabase.CONFLICT_IGNORE)
@@ -124,12 +147,52 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
                     favorite = if (c.columnCount > 16) c.getInt(16) else 0,
                     userRating = if (c.columnCount > 17) c.getInt(17) else 0,
                     folderId = if (c.columnCount > 18) c.getLong(18) else 0L,
-                    deletedAt = if (c.columnCount > 19) c.getLong(19) else 0L
+                    deletedAt = if (c.columnCount > 19) c.getLong(19) else 0L,
+                    showId = if (c.columnCount > 20) c.getLong(20) else 0L,
+                    seasonNumber = if (c.columnCount > 21) c.getInt(21) else 0,
+                    episodeNumber = if (c.columnCount > 22) c.getInt(22) else 0
                 ))
             }
         }
         return list
     }
+
+    fun createShow(title: String, year: String = "", synopsis: String = ""): Long {
+        val values = ContentValues().apply {
+            put("title", title.trim()); put("year", year.trim()); put("synopsis", synopsis.trim())
+            put("created_at", System.currentTimeMillis())
+        }
+        return writableDatabase.insert("tv_shows", null, values)
+    }
+    fun updateShow(show: TvShow) {
+        val values = ContentValues().apply {
+            put("title", show.title.trim()); put("year", show.year.trim())
+            put("synopsis", show.synopsis); put("poster_path", show.posterPath)
+        }
+        writableDatabase.update("tv_shows", values, "id=?", arrayOf(show.id.toString()))
+    }
+    fun show(id: Long): TvShow? = shows().firstOrNull { it.id == id }
+    fun shows(): List<TvShow> {
+        val result = mutableListOf<TvShow>()
+        readableDatabase.query("tv_shows", null, null, null, null, null, "title COLLATE NOCASE ASC").use { c ->
+            while (c.moveToNext()) result.add(TvShow(
+                id = c.getLong(0), title = c.getString(1) ?: "", synopsis = c.getString(2) ?: "",
+                year = c.getString(3) ?: "", posterPath = c.getString(4), createdAt = c.getLong(5)
+            ))
+        }
+        return result
+    }
+    fun deleteShow(id: Long) {
+        writableDatabase.beginTransaction()
+        try {
+            val values = ContentValues().apply { put("show_id", 0); put("season_number", 0); put("episode_number", 0) }
+            writableDatabase.update("movies", values, "show_id=?", arrayOf(id.toString()))
+            writableDatabase.delete("tv_shows", "id=?", arrayOf(id.toString()))
+            writableDatabase.setTransactionSuccessful()
+        } finally { writableDatabase.endTransaction() }
+    }
+    fun episodesInShow(showId: Long): List<Movie> =
+        all().filter { it.showId == showId }.sortedWith(compareBy<Movie> { it.seasonNumber }.thenBy { it.episodeNumber }.thenBy { it.title.lowercase() })
 
     fun createFolder(name: String, type: String): Long {
         val v = ContentValues().apply {
