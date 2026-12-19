@@ -39,6 +39,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var heroPoster: android.widget.ImageView
     private lateinit var heroPlayBtn: Button
     private lateinit var heroDetailBtn: Button
+    private lateinit var heroSynopsis: TextView
+    private lateinit var homeScroll: androidx.core.widget.NestedScrollView
+    private val navButtonPairs = mutableListOf<Pair<Button, String>>()
     private var gridSpan = 3
     private var sortIndex = 0
 
@@ -105,6 +108,7 @@ class MainActivity : AppCompatActivity() {
         chipsRv.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         heroTitle = findViewById(R.id.heroTitle)
         heroMeta = findViewById(R.id.heroMeta)
+        heroSynopsis = findViewById(R.id.heroSynopsis)
         heroBadge = findViewById(R.id.heroBadge)
         heroPoster = findViewById(R.id.heroPoster)
         heroPlayBtn = findViewById(R.id.heroPlayBtn)
@@ -148,7 +152,7 @@ class MainActivity : AppCompatActivity() {
             override fun onNothingSelected(p: android.widget.AdapterView<*>?) {}
         }
         val sortSpinner = findViewById<android.widget.Spinner>(R.id.sortSpinner)
-        val sortOptions = arrayOf("Newest first", "Title A-Z", "Largest first", "Last watched")
+        val sortOptions = arrayOf("Newest first", "Title A-Z", "Largest first", "Last watched", "Title Z-A", "Recently updated")
         sortSpinner.adapter = android.widget.ArrayAdapter(this,
             android.R.layout.simple_spinner_item, sortOptions).apply {
             setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
@@ -164,6 +168,7 @@ class MainActivity : AppCompatActivity() {
             override fun onNothingSelected(p: android.widget.AdapterView<*>?) {}
         }
         handleShareIntent(intent)
+        setupResponsiveNav()
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) { query = s?.toString()?.trim()?.lowercase() ?: ""; refresh() }
@@ -227,6 +232,7 @@ class MainActivity : AppCompatActivity() {
         val genres = movieItems.map { it.genre.trim() }.filter { it.isNotEmpty() }.distinct().sortedBy { it.lowercase() }
         if (genreFilter.isNotEmpty() && genreFilter !in genres) genreFilter = ""
         chipsAdapter.submit(listOf("") + genres, genreFilter)
+        findViewById<RecyclerView>(R.id.chipsRv).visibility = if (genres.isEmpty()) View.GONE else View.VISIBLE
         val filtered = movieItems.filter { m ->
             val matchesQ = query.isEmpty() || m.title.lowercase().contains(query) ||
                 m.genre.lowercase().contains(query) || m.year.contains(query)
@@ -237,6 +243,8 @@ class MainActivity : AppCompatActivity() {
             1 -> filtered.sortedBy { it.title.lowercase() }
             2 -> filtered.sortedByDescending { it.sizeBytes }
             3 -> filtered.sortedByDescending { it.updatedAt }
+            4 -> filtered.sortedByDescending { it.title.lowercase() }
+            5 -> filtered.sortedByDescending { it.updatedAt }
             else -> filtered
         }
         libraryAdapter.submit(sorted)
@@ -257,12 +265,110 @@ class MainActivity : AppCompatActivity() {
         emptyText.visibility = if (movieItems.isEmpty()) View.VISIBLE else View.GONE
     }
 
+
+    private fun setupResponsiveNav() {
+        homeScroll = findViewById(R.id.homeScroll)
+        val isTablet = resources.configuration.smallestScreenWidthDp >= 600
+        findViewById<View>(R.id.sidebarNav)?.visibility = if (isTablet) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.bottomNav)?.visibility = if (isTablet) View.GONE else View.VISIBLE
+
+        fun bind(id: Int, dest: String, action: () -> Unit) {
+            val b = findViewById<Button>(id) ?: return
+            navButtonPairs.add(b to dest)
+            b.setOnClickListener { setSelectedNav(dest); action() }
+        }
+        bind(R.id.navHomeBtn, "home") { navHomeAction() }
+        bind(R.id.navLibraryBtn, "library") { navLibraryAction() }
+        bind(R.id.navSearchBtn, "search") { navSearchAction() }
+        bind(R.id.navMoreBtn, "more") { showMoreMenu() }
+        bind(R.id.sideHomeBtn, "home") { navHomeAction() }
+        bind(R.id.sideLibraryBtn, "library") { navLibraryAction() }
+        bind(R.id.sideSearchBtn, "search") { navSearchAction() }
+        bind(R.id.sideMoreBtn, "more") { showMoreMenu() }
+        findViewById<Button>(R.id.sideTvBtn)?.setOnClickListener {
+            startActivity(Intent(this, ShowLibraryActivity::class.java))
+        }
+        findViewById<Button>(R.id.sideStatsBtn)?.setOnClickListener { showViewingStats() }
+
+        // Quick access row
+        findViewById<Button>(R.id.qaMoviesBtn)?.setOnClickListener { setSelectedNav("library"); navLibraryAction() }
+        findViewById<Button>(R.id.qaTvBtn)?.setOnClickListener {
+            startActivity(Intent(this, ShowLibraryActivity::class.java))
+        }
+        findViewById<Button>(R.id.qaWatchlistBtn)?.setOnClickListener {
+            findViewById<Button>(R.id.watchlistBtn)?.performClick()
+        }
+        findViewById<Button>(R.id.qaFoldersBtn)?.setOnClickListener { scrollToView(R.id.foldersRv) }
+        findViewById<Button>(R.id.qaStatsBtn)?.setOnClickListener { showViewingStats() }
+        findViewById<Button>(R.id.recentSeeAllBtn)?.setOnClickListener { setSelectedNav("library"); navLibraryAction() }
+
+        setSelectedNav("home")
+    }
+
+    private fun setSelectedNav(dest: String) {
+        navButtonPairs.forEach { (btn, d) ->
+            val selected = d == dest
+            btn.setTextColor(android.graphics.Color.parseColor(if (selected) "#965CFF" else "#A7AEC2"))
+            btn.background = resources.getDrawable(
+                if (selected) R.drawable.bg_chip_selected else R.drawable.bg_ghost_btn, null)
+        }
+    }
+
+    private fun navHomeAction() {
+        homeScroll.smoothScrollTo(0, 0)
+    }
+
+    private fun navLibraryAction() {
+        scrollToView(R.id.libraryRv)
+    }
+
+    private fun navSearchAction() {
+        homeScroll.smoothScrollTo(0, 0)
+        val searchInput = findViewById<EditText>(R.id.searchInput)
+        searchInput.requestFocus()
+        homeScroll.post {
+            val imm = getSystemService(android.content.Context.INPUT_METHOD_SERVICE)
+                as? android.view.inputmethod.InputMethodManager
+            imm?.showSoftInput(searchInput, 0)
+        }
+    }
+
+    private fun scrollToView(viewId: Int) {
+        val target = findViewById<View>(viewId) ?: return
+        homeScroll.post {
+            val y = (target.top - 16).coerceAtLeast(0)
+            homeScroll.smoothScrollTo(0, y)
+        }
+    }
+
+    private fun showMoreMenu() {
+        val items = arrayOf(
+            "📺  TV Shows", "☆  Watchlist", "📁  Folders", "📊  Viewing stats",
+            "🧹  Cleanup Center", "🗑  Recently Deleted", "💾  Storage & Backup"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("More")
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> startActivity(Intent(this, ShowLibraryActivity::class.java))
+                    1 -> findViewById<Button>(R.id.watchlistBtn)?.performClick()
+                    2 -> scrollToView(R.id.foldersRv)
+                    3 -> showViewingStats()
+                    4 -> startActivity(Intent(this, CleanupActivity::class.java))
+                    5 -> startActivity(Intent(this, TrashActivity::class.java))
+                    6 -> showStorage()
+                }
+            }
+            .show()
+    }
+
     private fun updateHero(f: Movie?) {
         featured = f
         if (f == null) {
             heroBadge.text = "🎬 WELCOME TO MOVIEHUB"
             heroTitle.text = "Your library lives here"
             heroMeta.text = "Import a movie and it will feature here"
+            heroSynopsis.visibility = View.GONE
             heroPoster.setImageBitmap(null)
             heroPlayBtn.text = "+  Import a movie"
             heroDetailBtn.visibility = View.GONE
@@ -270,8 +376,18 @@ class MainActivity : AppCompatActivity() {
             val resuming = f.posMs > 5000
             heroBadge.text = if (resuming) "▶ CONTINUE WATCHING" else "▶ FEATURED"
             heroTitle.text = f.title
-            heroMeta.text = listOf(f.year, f.genre).filter { it.isNotBlank() }.joinToString(" · ") +
+            val metaParts = mutableListOf<String>()
+            if (f.year.isNotBlank()) metaParts.add(f.year)
+            if (f.genre.isNotBlank()) metaParts.add(f.genre)
+            if (f.durationMs > 0) metaParts.add(fmtTime(f.durationMs))
+            heroMeta.text = metaParts.joinToString(" · ") +
                 if (resuming && f.durationMs > 0) "  ·  Resume at ${fmtTime(f.posMs)} of ${fmtTime(f.durationMs)}" else ""
+            if (f.synopsis.isNotBlank()) {
+                heroSynopsis.text = f.synopsis
+                heroSynopsis.visibility = View.VISIBLE
+            } else {
+                heroSynopsis.visibility = View.GONE
+            }
             val bmp = loadBitmapScaled(f.posterPath, 1200, 800)
             if (bmp != null) heroPoster.setImageBitmap(bmp) else heroPoster.setImageBitmap(null)
             heroPlayBtn.text = if (resuming) "▶  Resume" else "▶  Play"

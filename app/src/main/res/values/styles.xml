@@ -10,4 +10,78 @@
         <item name="android:navigationBarColor">@color/bg</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
+
+    <!-- Typography scale (Stage 1) -->
+    <style name="TextAppearance.MovieHub.HeroTitle" parent="android:TextAppearance">
+        <item name="android:textSize">28sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/textPrimary</item>
+    </style>
+    <style name="TextAppearance.MovieHub.ScreenTitle" parent="android:TextAppearance">
+        <item name="android:textSize">22sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/textPrimary</item>
+    </style>
+    <style name="TextAppearance.MovieHub.SectionTitle" parent="android:TextAppearance">
+        <item name="android:textSize">19sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/textPrimary</item>
+    </style>
+    <style name="TextAppearance.MovieHub.CardTitle" parent="android:TextAppearance">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/textPrimary</item>
+    </style>
+    <style name="TextAppearance.MovieHub.Meta" parent="android:TextAppearance">
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">@color/textSecondary</item>
+    </style>
+    <style name="TextAppearance.MovieHub.SmallLabel" parent="android:TextAppearance">
+        <item name="android:textSize">11sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/textMuted</item>
+    </style>
+
+    <!-- Theme foundations: full dynamic switching is wired with the Settings
+         stage; these overlays define each theme's core window/text/accent. -->
+    <style name="Theme.MovieHub.OLED" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/bg_oled</item>
+        <item name="colorPrimary">@color/accent</item>
+        <item name="colorAccent">@color/accent</item>
+        <item name="android:textColorPrimary">@color/textPrimary</item>
+        <item name="android:textColorSecondary">@color/textSecondary</item>
+        <item name="android:statusBarColor">@color/bg_oled</item>
+        <item name="android:navigationBarColor">@color/bg_oled</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <style name="Theme.MovieHub.Sunset" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/bg_sunset</item>
+        <item name="colorPrimary">@color/accent_sunset</item>
+        <item name="colorAccent">@color/accent_sunset</item>
+        <item name="android:textColorPrimary">@color/textPrimary</item>
+        <item name="android:textColorSecondary">@color/textSecondary</item>
+        <item name="android:statusBarColor">@color/bg_sunset</item>
+        <item name="android:navigationBarColor">@color/bg_sunset</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <style name="Theme.MovieHub.Neon" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/bg_neon</item>
+        <item name="colorPrimary">@color/accent_neon</item>
+        <item name="colorAccent">@color/accent_neon</item>
+        <item name="android:textColorPrimary">@color/textPrimary</item>
+        <item name="android:textColorSecondary">@color/textSecondary</item>
+        <item name="android:statusBarColor">@color/bg_neon</item>
+        <item name="android:navigationBarColor">@color/bg_neon</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <style name="Theme.MovieHub.Forest" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/bg_forest</item>
+        <item name="colorPrimary">@color/accent_forest</item>
+        <item name="colorAccent">@color/accent_forest</item>
+        <item name="android:textColorPrimary">@color/textPrimary</item>
+        <item name="android:textColorSecondary">@color/textSecondary</item>
+        <item name="android:statusBarColor">@color/bg_forest</item>
+        <item name="android:navigationBarColor">@color/bg_forest</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
 </resources>

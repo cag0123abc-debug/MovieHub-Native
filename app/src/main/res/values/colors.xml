@@ -1,12 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#0B0F19</color>
-    <color name="surface">#151B2D</color>
-    <color name="surface2">#1E2742</color>
-    <color name="stroke">#27314F</color>
-    <color name="accent">#8B5CF6</color>
-    <color name="accent2">#EC4899</color>
-    <color name="textPrimary">#FFFFFF</color>
-    <color name="textSecondary">#9AA3B8</color>
+    <!-- MovieHub cinematic palette -->
+    <color name="bg">#090D19</color>
+    <color name="bg_secondary">#101629</color>
+    <color name="surface">#171F35</color>
+    <color name="surface2">#202A43</color>
+    <color name="elevated">#202A43</color>
+    <color name="stroke">#29334B</color>
+    <color name="divider">#29334B</color>
+    <color name="accent">#965CFF</color>
+    <color name="accent2">#C084FC</color>
+    <color name="textPrimary">#F7F7FC</color>
+    <color name="textSecondary">#A7AEC2</color>
+    <color name="textMuted">#747E97</color>
     <color name="chipUnselected">#1C2438</color>
+    <color name="success">#55C997</color>
+    <color name="warning">#F2B96B</color>
+    <color name="error">#F27683</color>
+    <!-- Stage 1 theme foundations (wired in Settings stage) -->
+    <color name="bg_oled">#000000</color>
+    <color name="surface_oled">#0B0B10</color>
+    <color name="bg_sunset">#160E1C</color>
+    <color name="surface_sunset">#241528</color>
+    <color name="accent_sunset">#FF7A59</color>
+    <color name="bg_neon">#05060F</color>
+    <color name="surface_neon">#0D1030</color>
+    <color name="accent_neon">#00E5FF</color>
+    <color name="bg_forest">#08130E</color>
+    <color name="surface_forest">#12211A</color>
+    <color name="accent_forest">#4ADE80</color>
+    <color name="ic_launcher_background">#2B4467</color>
 </resources>
