@@ -47,7 +47,7 @@ data class Folder(
     var createdAt: Long = System.currentTimeMillis()
 )
 
-class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null, 8) {
+class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null, 9) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE movies(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -65,6 +65,9 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
         db.execSQL("CREATE TABLE folders(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, type TEXT DEFAULT 'movie', created_at INTEGER)")
         db.execSQL("CREATE TABLE tv_shows(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, synopsis TEXT DEFAULT '', year TEXT DEFAULT '', poster_path TEXT, created_at INTEGER)")
         db.execSQL("CREATE INDEX idx_movies_show_episode ON movies(show_id, season_number, episode_number)")
+        db.execSQL("CREATE TABLE watch_history(id INTEGER PRIMARY KEY AUTOINCREMENT, movie_id INTEGER NOT NULL, started_at INTEGER NOT NULL, watched_ms INTEGER DEFAULT 0, completed INTEGER DEFAULT 0)")
+        db.execSQL("CREATE INDEX idx_watch_history_started ON watch_history(started_at)")
+        db.execSQL("CREATE TABLE movie_notes(movie_id INTEGER PRIMARY KEY, note TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL)")
     }
     override fun onUpgrade(db: SQLiteDatabase, old: Int, new: Int) {
         if (old < 2) {
@@ -98,6 +101,11 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
             db.execSQL("ALTER TABLE movies ADD COLUMN intro_end_ms INTEGER DEFAULT -1")
             db.execSQL("ALTER TABLE movies ADD COLUMN outro_start_ms INTEGER DEFAULT -1")
             db.execSQL("ALTER TABLE movies ADD COLUMN outro_end_ms INTEGER DEFAULT -1")
+        }
+        if (old < 9) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS watch_history(id INTEGER PRIMARY KEY AUTOINCREMENT, movie_id INTEGER NOT NULL, started_at INTEGER NOT NULL, watched_ms INTEGER DEFAULT 0, completed INTEGER DEFAULT 0)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_watch_history_started ON watch_history(started_at)")
+            db.execSQL("CREATE TABLE IF NOT EXISTS movie_notes(movie_id INTEGER PRIMARY KEY, note TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL)")
         }
     }
 
@@ -163,6 +171,48 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
             }
         }
         return list
+    }
+
+    fun recordViewingStart(movieId: Long): Long {
+        val values = ContentValues().apply {
+            put("movie_id", movieId); put("started_at", System.currentTimeMillis())
+            put("watched_ms", 0L); put("completed", 0)
+        }
+        return writableDatabase.insert("watch_history", null, values)
+    }
+    fun updateViewingSession(sessionId: Long, watchedMs: Long, completed: Boolean) {
+        val values = ContentValues().apply {
+            put("watched_ms", watchedMs.coerceAtLeast(0L))
+            put("completed", if (completed) 1 else 0)
+        }
+        writableDatabase.update("watch_history", values, "id=?", arrayOf(sessionId.toString()))
+    }
+    fun saveNote(movieId: Long, note: String) {
+        val values = ContentValues().apply {
+            put("movie_id", movieId); put("note", note); put("updated_at", System.currentTimeMillis())
+        }
+        writableDatabase.insertWithOnConflict("movie_notes", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+    fun note(movieId: Long): String {
+        readableDatabase.query("movie_notes", arrayOf("note"), "movie_id=?", arrayOf(movieId.toString()), null, null, null).use {
+            return if (it.moveToFirst()) it.getString(0) ?: "" else ""
+        }
+    }
+    fun viewingStats(): ViewingStats {
+        val db = readableDatabase
+        var sessions = 0; var completed = 0; var watched = 0L; var last = 0L
+        db.rawQuery("SELECT COUNT(*), COALESCE(SUM(completed),0), COALESCE(SUM(watched_ms),0), COALESCE(MAX(started_at),0) FROM watch_history", null).use {
+            if (it.moveToFirst()) {
+                sessions = it.getInt(0); completed = it.getInt(1); watched = it.getLong(2); last = it.getLong(3)
+            }
+        }
+        val currentYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+        var yearSessions = 0; var yearWatched = 0L
+        val start = java.util.Calendar.getInstance().apply { set(currentYear, 0, 1, 0, 0, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis
+        db.rawQuery("SELECT COUNT(*), COALESCE(SUM(watched_ms),0) FROM watch_history WHERE started_at>=?", arrayOf(start.toString())).use {
+            if (it.moveToFirst()) { yearSessions = it.getInt(0); yearWatched = it.getLong(1) }
+        }
+        return ViewingStats(sessions, completed, watched, last, yearSessions, yearWatched)
     }
 
     fun createShow(title: String, year: String = "", synopsis: String = ""): Long {
@@ -245,3 +295,6 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
         return list
     }
 }
+
+
+data class ViewingStats(val sessions: Int, val completed: Int, val watchedMs: Long, val lastViewedAt: Long, val yearSessions: Int, val yearWatchedMs: Long)
