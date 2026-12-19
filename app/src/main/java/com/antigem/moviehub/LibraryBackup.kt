@@ -204,8 +204,19 @@ object LibraryBackup {
                 val existing = db.byHash(hash)
                 val existingVideo = existing?.let { File(it.filePath) }?.takeIf { it.isFile }
                 if (existingVideo == null && !dest.exists()) {
-                    if (!stagedVideo.renameTo(dest)) stagedVideo.copyTo(dest)
-                    restoredBytes += dest.length()
+                    if (stagedVideo.renameTo(dest)) {
+                        restoredBytes += dest.length()
+                    } else if (!dest.exists() && dest.createNewFile()) {
+                        try {
+                            FileInputStream(stagedVideo).use { input ->
+                                FileOutputStream(dest).use { output -> input.copyTo(output) }
+                            }
+                            restoredBytes += dest.length()
+                        } catch (e: Exception) {
+                            try { dest.delete() } catch (_: Exception) { }
+                            throw e
+                        }
+                    }
                 }
                 val finalVideo = existingVideo ?: dest
                 if (!finalVideo.isFile || sha256(finalVideo) != hash) {
