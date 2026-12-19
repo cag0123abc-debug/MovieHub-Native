@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- MovieHub cinematic palette -->
-    <color name="bg">#090D19</color>
-    <color name="bg_secondary">#101629</color>
-    <color name="surface">#171F35</color>
-    <color name="surface2">#202A43</color>
-    <color name="elevated">#202A43</color>
-    <color name="stroke">#29334B</color>
-    <color name="divider">#29334B</color>
-    <color name="accent">#965CFF</color>
-    <color name="accent2">#C084FC</color>
+    <color name="bg">#07090F</color>
+    <color name="bg_secondary">#0D111B</color>
+    <color name="surface">#141A27</color>
+    <color name="surface2">#1C2636</color>
+    <color name="elevated">#222D40</color>
+    <color name="stroke">#293447</color>
+    <color name="divider">#202A39</color>
+    <color name="accent">#A78BFA</color>
+    <color name="accent2">#D8B4FE</color>
     <color name="textPrimary">#F7F7FC</color>
     <color name="textSecondary">#A7AEC2</color>
     <color name="textMuted">#747E97</color>
