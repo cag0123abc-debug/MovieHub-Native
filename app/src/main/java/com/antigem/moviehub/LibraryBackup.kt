@@ -200,9 +200,18 @@ object LibraryBackup {
                     ?: throw IllegalStateException("A movie in the backup was not verified")
                 progress("Restoring ${i + 1}/${movieArray.length()}: ${item.optString("title")}")
                 val ext = stagedVideo.extension.ifBlank { "mp4" }
-                val dest = File(MovieStorage.moviesDir(context), "$hash.$ext")
+                val moviesDirectory = MovieStorage.moviesDir(context)
                 val existing = db.byHash(hash)
-                val existingVideo = existing?.let { File(it.filePath) }?.takeIf { it.isFile }
+                val existingVideo = existing?.let { File(it.filePath) }
+                    ?.takeIf { it.isFile && sha256(it) == hash }
+                var dest = File(moviesDirectory, "$hash.$ext")
+                if (existingVideo == null && dest.exists() && sha256(dest) != hash) {
+                    val suffix = existing?.id ?: System.currentTimeMillis()
+                    dest = File(moviesDirectory, "${hash}_restored_$suffix.$ext")
+                    if (dest.exists() && sha256(dest) != hash) {
+                        throw IllegalStateException("A conflicting damaged file prevents restoring ${item.optString("title")}")
+                    }
+                }
                 if (existingVideo == null && !dest.exists()) {
                     if (stagedVideo.renameTo(dest)) {
                         restoredBytes += dest.length()
