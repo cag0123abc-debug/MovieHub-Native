@@ -304,7 +304,8 @@ class MainActivity : AppCompatActivity() {
                     val res = MovieStorage.importUri(this, uri, preset) { pct ->
                         runOnUiThread { if (pct >= 0) bar.progress = pct }
                     }
-                    if (res.duplicate || db.byHash(res.hash) != null) { dup++ }
+                    val existingMovie = db.byHash(res.hash)
+                    if (existingMovie != null) { dup++ }
                     else {
                         val (title, year) = MovieStorage.guessTitle(res.displayName)
                         val poster = res.postedPath ?: MovieStorage.extractPoster(this, res.file, res.hash)
