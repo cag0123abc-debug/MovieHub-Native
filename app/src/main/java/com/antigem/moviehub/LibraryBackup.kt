@@ -44,7 +44,7 @@ object LibraryBackup {
             val posterEntry = posterFile?.let { "posters/${movie.id}_${it.name}" }
             movieArray.put(JSONObject().apply {
                 put("id", movie.id); put("title", movie.title); put("synopsis", movie.synopsis)
-                put("genre", movie.genre); put("year", movie.year); put("hash", movie.hash)
+                put("genre", movie.genre); put("year", movie.year); put("hash", backupHash)
                 put("sizeBytes", movie.sizeBytes); put("addedAt", movie.addedAt)
                 put("updatedAt", movie.updatedAt); put("posMs", movie.posMs)
                 put("durationMs", movie.durationMs); put("watchlist", movie.watchlist)
@@ -58,6 +58,7 @@ object LibraryBackup {
         var written = 0L
         context.contentResolver.openOutputStream(target, "w")?.use { raw ->
             ZipOutputStream(raw.buffered()).use { zip ->
+                zip.setLevel(1)
                 zip.putNextEntry(ZipEntry("manifest.json"))
                 zip.write(manifest.toString().toByteArray(Charsets.UTF_8))
                 zip.closeEntry()
