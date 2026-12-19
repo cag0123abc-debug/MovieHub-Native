@@ -111,6 +111,8 @@ object MovieStorage {
         return out
     }
 
+    fun hashFile(file: File): String = sha256(file)
+
     private fun sha256(file: File): String {
         val d = MessageDigest.getInstance("SHA-256")
         file.inputStream().use { input ->
