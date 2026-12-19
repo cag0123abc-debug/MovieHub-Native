@@ -12,6 +12,7 @@ import android.util.Rational
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.Toast
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.appcompat.app.AppCompatActivity
@@ -34,7 +35,7 @@ class PlayerActivity : AppCompatActivity() {
     private var movieId: Long = -1
     private val handler = Handler(Looper.getMainLooper())
     private val saveTick = object : Runnable {
-        override fun run() { saveProgress(); handler.postDelayed(this, 5000) }
+        override fun run() { checkAutoSkip(); saveProgress(); handler.postDelayed(this, 5000) }
     }
     private val speeds = floatArrayOf(1.0f, 1.25f, 1.5f, 2.0f, 0.5f)
     private var speedIndex = 0
@@ -45,6 +46,9 @@ class PlayerActivity : AppCompatActivity() {
         movieId = intent.getLongExtra("id", -1L)
         val movie = db.byId(movieId) ?: run { finish(); return }
         if (!File(movie.filePath).exists()) { finish(); return }
+        val prefs = getSharedPreferences("moviehub_playback", MODE_PRIVATE)
+        val savedSpeed = prefs.getFloat("speed", 1.0f)
+        speedIndex = speeds.indexOfFirst { it == savedSpeed }.takeIf { it >= 0 } ?: 0
 
         val root = FrameLayout(this)
         val view = PlayerView(this).apply {
@@ -60,6 +64,7 @@ class PlayerActivity : AppCompatActivity() {
         view.player = p
         p.setMediaItem(MediaItem.fromUri(Uri.fromFile(File(movie.filePath))))
         if (movie.posMs > 3000) p.seekTo(movie.posMs)
+        p.playbackParameters = PlaybackParameters(speeds[speedIndex])
         p.prepare(); p.playWhenReady = true
         p.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
@@ -99,6 +104,7 @@ class PlayerActivity : AppCompatActivity() {
         }
         controls.addView(ctrlBtn("-10s") { seekBy(-10_000) })
         controls.addView(ctrlBtn("Audio / Subs") { showTrackPicker() })
+        controls.addView(ctrlBtn("Markers") { showMarkerPicker() })
         controls.addView(ctrlBtn("+10s") { seekBy(10_000) })
         overlayControls = controls
         root.addView(controls)
@@ -113,6 +119,7 @@ class PlayerActivity : AppCompatActivity() {
         speedIndex = (speedIndex + 1) % speeds.size
         val s = speeds[speedIndex]
         p.playbackParameters = PlaybackParameters(s)
+        getSharedPreferences("moviehub_playback", MODE_PRIVATE).edit().putFloat("speed", s).apply()
         speedBtn?.text = (if (s == 1.0f) "1.0×" else "${s}×")
     }
 
@@ -120,6 +127,44 @@ class PlayerActivity : AppCompatActivity() {
         val p = player ?: return
         val dur = if (p.duration > 0) p.duration else Long.MAX_VALUE
         p.seekTo((p.currentPosition + ms).coerceIn(0, dur))
+    }
+
+    private fun showMarkerPicker() {
+        val labels = arrayOf(
+            "Mark intro start at current position",
+            "Mark intro end at current position",
+            "Mark outro start at current position",
+            "Mark outro end at current position",
+            if (getSharedPreferences("moviehub_playback", MODE_PRIVATE).getBoolean("auto_skip", false))
+                "Turn automatic intro/outro skipping off" else "Turn automatic intro/outro skipping on"
+        )
+        val keys = arrayOf("intro_start", "intro_end", "outro_start", "outro_end")
+        AlertDialog.Builder(this).setTitle("Playback markers").setItems(labels) { _, which ->
+            if (which in keys.indices) {
+                val position = player?.currentPosition ?: 0L
+                db.setPlaybackMarker(movieId, keys[which], position)
+                Toast.makeText(this, labels[which] + ": " + position / 1000 + "s", Toast.LENGTH_SHORT).show()
+            } else {
+                val prefs = getSharedPreferences("moviehub_playback", MODE_PRIVATE)
+                val enabled = !prefs.getBoolean("auto_skip", false)
+                prefs.edit().putBoolean("auto_skip", enabled).apply()
+                Toast.makeText(this, if (enabled) "Automatic skipping enabled" else "Automatic skipping disabled", Toast.LENGTH_SHORT).show()
+            }
+        }.setNegativeButton("Close", null).show()
+    }
+
+    private fun checkAutoSkip() {
+        val p = player ?: return
+        if (!getSharedPreferences("moviehub_playback", MODE_PRIVATE).getBoolean("auto_skip", false)) return
+        if (p.playbackState != Player.STATE_READY || !p.isPlaying) return
+        val position = p.currentPosition
+        val markers = db.playbackMarkers(movieId)
+        val target = when {
+            markers.introStartMs >= 0 && markers.introEndMs > markers.introStartMs && position >= markers.introStartMs && position < markers.introEndMs -> markers.introEndMs
+            markers.outroStartMs >= 0 && markers.outroEndMs > markers.outroStartMs && position >= markers.outroStartMs && position < markers.outroEndMs -> markers.outroEndMs
+            else -> -1L
+        }
+        if (target > position) p.seekTo(target)
     }
 
     private fun showTrackPicker() {

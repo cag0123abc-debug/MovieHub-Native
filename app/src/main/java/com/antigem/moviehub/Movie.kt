@@ -58,7 +58,9 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
             source_uri TEXT, original_deleted INTEGER DEFAULT 1,
             favorite INTEGER DEFAULT 0, user_rating INTEGER DEFAULT 0,
             folder_id INTEGER DEFAULT 0, deleted_at INTEGER DEFAULT 0,
-            show_id INTEGER DEFAULT 0, season_number INTEGER DEFAULT 0, episode_number INTEGER DEFAULT 0)""")
+            show_id INTEGER DEFAULT 0, season_number INTEGER DEFAULT 0, episode_number INTEGER DEFAULT 0,
+            intro_start_ms INTEGER DEFAULT -1, intro_end_ms INTEGER DEFAULT -1,
+            outro_start_ms INTEGER DEFAULT -1, outro_end_ms INTEGER DEFAULT -1)""")
         db.execSQL("CREATE INDEX idx_hash ON movies(hash)")
         db.execSQL("CREATE TABLE folders(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, type TEXT DEFAULT 'movie', created_at INTEGER)")
         db.execSQL("CREATE TABLE tv_shows(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, synopsis TEXT DEFAULT '', year TEXT DEFAULT '', poster_path TEXT, created_at INTEGER)")
@@ -116,6 +118,12 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
             if (col !in existing) {
                 try { db.execSQL("ALTER TABLE movies ADD COLUMN $col $def") } catch (e: Exception) { }
             }
+        }
+        if (old < 8) {
+            db.execSQL("ALTER TABLE movies ADD COLUMN intro_start_ms INTEGER DEFAULT -1")
+            db.execSQL("ALTER TABLE movies ADD COLUMN intro_end_ms INTEGER DEFAULT -1")
+            db.execSQL("ALTER TABLE movies ADD COLUMN outro_start_ms INTEGER DEFAULT -1")
+            db.execSQL("ALTER TABLE movies ADD COLUMN outro_end_ms INTEGER DEFAULT -1")
         }
     }
 

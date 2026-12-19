@@ -27,6 +27,29 @@ Package: `com.antigem.moviehub` - minSdk 24 (Android 7.0+), targetSdk 35.
 - Full ZIP backups use manifest version 2 to preserve show records and episode ordering; version 1 backups remain restorable.
 - The database migration adds show/episode fields without changing existing movie file paths or IDs.
 
+## Playback experience (Phase 3)
+
+- Playback speed is remembered on the device and restored for the next video.
+- Intro and outro start/end points can be marked while a video is playing.
+- Optional automatic skipping uses only valid marker pairs and can be disabled at any time.
+- Existing movie and episode records are preserved by database migration version 8.
+
+## Final phase (combines former Phases 4 and 5)
+
+This phase begins only after Phase 3 passes its build and regression checks.
+
+### Personal features
+- Viewing history, statistics, and yearly recap.
+- Customizable home screen.
+- Notes attached to movies and TV shows.
+
+### Connectivity
+- Local network transfer between devices.
+- Optional online metadata lookup; the library remains usable offline.
+
+### Branding
+- Integrate the updated MovieHub logo across the Android launcher icon and in-app branding.
+
 ## Build
 GitHub Actions builds `app-debug.apk` on push (Java 17, Gradle 8.9). Download the artifact from the workflow run and install it.
 
