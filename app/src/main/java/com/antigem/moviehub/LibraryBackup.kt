@@ -152,6 +152,23 @@ object LibraryBackup {
                 throw IllegalStateException("This MovieHub backup version is not supported")
             }
 
+            val movieArray = root.optJSONArray("movies") ?: JSONArray()
+            val verifiedVideos = mutableMapOf<Int, File>()
+            for (i in 0 until movieArray.length()) {
+                val item = movieArray.optJSONObject(i)
+                    ?: throw IllegalStateException("The backup contains an invalid movie record")
+                val hash = item.optString("hash")
+                if (!hash.matches(Regex("[a-f0-9]{64}"))) {
+                    throw IllegalStateException("The backup contains an invalid movie identity")
+                }
+                val stagedVideo = safeStagedFile(staging, item.optString("videoEntry"), "movies/")
+                    ?: throw IllegalStateException("The backup is missing a movie file entry")
+                if (!stagedVideo.isFile || sha256(stagedVideo) != hash) {
+                    throw IllegalStateException("A movie in the backup failed its integrity check: ${item.optString("title")}")
+                }
+                verifiedVideos[i] = stagedVideo
+            }
+
             val folderMap = mutableMapOf<Long, Long>()
             val folderArray = root.optJSONArray("folders") ?: JSONArray()
             for (i in 0 until folderArray.length()) {
@@ -166,19 +183,11 @@ object LibraryBackup {
 
             var restored = 0
             var restoredBytes = 0L
-            val movieArray = root.optJSONArray("movies") ?: JSONArray()
             for (i in 0 until movieArray.length()) {
-                val item = movieArray.optJSONObject(i) ?: continue
+                val item = movieArray.getJSONObject(i)
                 val hash = item.optString("hash")
-                if (!hash.matches(Regex("[a-f0-9]{64}"))) {
-                    throw IllegalStateException("The backup contains an invalid movie identity")
-                }
-                val videoEntry = item.optString("videoEntry")
-                val stagedVideo = safeStagedFile(staging, videoEntry, "movies/")
-                    ?: throw IllegalStateException("The backup is missing a movie file entry")
-                if (!stagedVideo.isFile || sha256(stagedVideo) != hash) {
-                    throw IllegalStateException("A movie in the backup failed its integrity check: ${item.optString("title")}")
-                }
+                val stagedVideo = verifiedVideos[i]
+                    ?: throw IllegalStateException("A movie in the backup was not verified")
                 progress("Restoring ${i + 1}/${movieArray.length()}: ${item.optString("title")}")
                 val ext = stagedVideo.extension.ifBlank { "mp4" }
                 val dest = File(MovieStorage.moviesDir(context), "$hash.$ext")
