@@ -195,7 +195,8 @@ object LibraryBackup {
                 val oldId = item.optLong("id")
                 val title = item.optString("title").trim()
                 if (title.isEmpty()) continue
-                val existing = db.shows().firstOrNull { it.title.equals(title, true) }
+                val backupYear = item.optString("year").trim()
+                val existing = db.shows().firstOrNull { it.title.equals(title, true) && (backupYear.isEmpty() || it.year == backupYear) }
                 val newId = if (existing != null) {
                     existing.synopsis = item.optString("synopsis", existing.synopsis)
                     existing.year = item.optString("year", existing.year)
