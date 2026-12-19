@@ -1,6 +1,12 @@
 name: Smoke test (manual)
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/smoke-test.yml'
+      - 'app/src/androidTest/**'
+      - 'app/build.gradle'
 permissions:
   contents: read
 jobs:
