@@ -239,21 +239,28 @@ object MovieStorage {
         val dest = File(moviesDir(ctx), "$newHash.mp4")
         if (dest.absolutePath == src.absolutePath) { tmp.delete(); return false }
         var createdDest = false
-        if (!dest.exists()) {
+        if (dest.exists()) {
+            tmp.delete()
+            if (sha256(dest) != newHash) return false
+        } else {
             try {
-                if (!tmp.renameTo(dest)) {
-                    tmp.copyTo(dest, overwrite = false)
+                // createNewFile is atomic: never overwrite another movie or a concurrent result.
+                if (dest.createNewFile()) {
+                    createdDest = true
+                    FileInputStream(tmp).use { input ->
+                        FileOutputStream(dest).use { output -> input.copyTo(output) }
+                    }
                     tmp.delete()
+                    if (sha256(dest) != newHash) throw IllegalStateException("Compressed file failed its integrity check")
+                } else {
+                    tmp.delete()
+                    if (!dest.isFile || sha256(dest) != newHash) return false
                 }
-                createdDest = true
             } catch (e: Exception) {
-                try { dest.delete() } catch (_: Exception) { }
+                if (createdDest) try { dest.delete() } catch (_: Exception) { }
                 try { tmp.delete() } catch (_: Exception) { }
                 throw e
             }
-        } else {
-            tmp.delete()
-            if (sha256(dest) != newHash) return false
         }
 
         val oldPath = m.filePath
