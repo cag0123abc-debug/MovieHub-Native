@@ -187,6 +187,45 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
         }
         writableDatabase.update("watch_history", values, "id=?", arrayOf(sessionId.toString()))
     }
+
+    fun viewingHistory(): List<ViewingHistoryEntry> {
+        val entries = mutableListOf<ViewingHistoryEntry>()
+        readableDatabase.query("watch_history", null, null, null, null, null, "started_at ASC").use { cursor ->
+            while (cursor.moveToNext()) entries.add(ViewingHistoryEntry(
+                id = cursor.getLong(0), movieId = cursor.getLong(1), startedAt = cursor.getLong(2),
+                watchedMs = cursor.getLong(3), completed = cursor.getInt(4) != 0
+            ))
+        }
+        return entries
+    }
+    fun restoreViewingSession(movieId: Long, startedAt: Long, watchedMs: Long, completed: Boolean) {
+        val values = ContentValues().apply {
+            put("movie_id", movieId); put("started_at", startedAt)
+            put("watched_ms", watchedMs.coerceAtLeast(0L)); put("completed", if (completed) 1 else 0)
+        }
+        val db = writableDatabase
+        val existingId = db.rawQuery(
+            "SELECT id FROM watch_history WHERE movie_id=? AND started_at=? LIMIT 1",
+            arrayOf(movieId.toString(), startedAt.toString())
+        ).use { if (it.moveToFirst()) it.getLong(0) else null }
+        if (existingId == null) db.insert("watch_history", null, values)
+        else db.update("watch_history", values, "id=?", arrayOf(existingId.toString()))
+    }
+    fun viewingNotes(): List<MovieNoteEntry> {
+        val entries = mutableListOf<MovieNoteEntry>()
+        readableDatabase.query("movie_notes", null, null, null, null, null, "updated_at ASC").use { cursor ->
+            while (cursor.moveToNext()) entries.add(MovieNoteEntry(
+                movieId = cursor.getLong(0), note = cursor.getString(1) ?: "", updatedAt = cursor.getLong(2)
+            ))
+        }
+        return entries
+    }
+    fun restoreNote(movieId: Long, note: String, updatedAt: Long) {
+        val values = ContentValues().apply {
+            put("movie_id", movieId); put("note", note); put("updated_at", updatedAt)
+        }
+        writableDatabase.insertWithOnConflict("movie_notes", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+    }
     fun saveNote(movieId: Long, note: String) {
         val values = ContentValues().apply {
             put("movie_id", movieId); put("note", note); put("updated_at", System.currentTimeMillis())
@@ -298,3 +337,7 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
 
 
 data class ViewingStats(val sessions: Int, val completed: Int, val watchedMs: Long, val lastViewedAt: Long, val yearSessions: Int, val yearWatchedMs: Long)
+
+
+data class ViewingHistoryEntry(val id: Long, val movieId: Long, val startedAt: Long, val watchedMs: Long, val completed: Boolean)
+data class MovieNoteEntry(val movieId: Long, val note: String, val updatedAt: Long)
