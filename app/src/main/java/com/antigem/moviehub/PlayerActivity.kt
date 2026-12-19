@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Rational
 import android.view.Gravity
 import android.view.View
@@ -39,6 +40,10 @@ class PlayerActivity : AppCompatActivity() {
     }
     private val speeds = floatArrayOf(1.0f, 1.25f, 1.5f, 2.0f, 0.5f)
     private var speedIndex = 0
+    private var viewingSessionId: Long = -1L
+    private var watchedMs: Long = 0L
+    private var lastWatchCheckpoint: Long = 0L
+    private var sessionCompleted = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,6 +51,8 @@ class PlayerActivity : AppCompatActivity() {
         movieId = intent.getLongExtra("id", -1L)
         val movie = db.byId(movieId) ?: run { finish(); return }
         if (!File(movie.filePath).exists()) { finish(); return }
+        viewingSessionId = db.recordViewingStart(movieId)
+        lastWatchCheckpoint = SystemClock.elapsedRealtime()
         val prefs = getSharedPreferences("moviehub_playback", MODE_PRIVATE)
         val savedSpeed = prefs.getFloat("speed", 1.0f)
         speedIndex = speeds.indexOfFirst { it == savedSpeed }.takeIf { it >= 0 } ?: 0
@@ -69,7 +76,9 @@ class PlayerActivity : AppCompatActivity() {
         p.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_ENDED) {
+                    sessionCompleted = true
                     db.updateProgress(movieId, 0, p.duration.coerceAtLeast(0))
+                    updateViewingTime()
                 }
             }
         })
@@ -241,9 +250,22 @@ class PlayerActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    private fun updateViewingTime() {
+        val now = SystemClock.elapsedRealtime()
+        val p = player
+        if (p?.isPlaying == true && lastWatchCheckpoint > 0L) {
+            watchedMs += (now - lastWatchCheckpoint).coerceAtLeast(0L)
+        }
+        lastWatchCheckpoint = now
+        if (viewingSessionId > 0L) {
+            try { db.updateViewingSession(viewingSessionId, watchedMs, sessionCompleted) } catch (_: Exception) { }
+        }
+    }
+
     private fun saveProgress() {
         val p = player ?: return
         try {
+            updateViewingTime()
             val dur = if (p.duration > 0) p.duration else 0L
             val pos = if (p.playbackState == Player.STATE_ENDED) 0L else p.currentPosition
             if (movieId > 0) db.updateProgress(movieId, pos, dur)
