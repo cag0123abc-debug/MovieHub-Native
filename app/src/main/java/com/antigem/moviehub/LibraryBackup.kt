@@ -78,7 +78,7 @@ object LibraryBackup {
         return Result(validMovies.size, written)
     }
 
-    private fun addFile(zip: ZipOutputStream, file: File, entryName: String, expectedHash: String): Long {
+    private fun addFile(zip: ZipOutputStream, file: File, entryName: String, expectedHash: String? = null): Long {
         zip.putNextEntry(ZipEntry(entryName))
         val digest = MessageDigest.getInstance("SHA-256")
         var count = 0L
@@ -94,7 +94,7 @@ object LibraryBackup {
         }
         zip.closeEntry()
         val writtenHash = digest.digest().joinToString("") { "%02x".format(it) }
-        if (writtenHash != expectedHash) throw IllegalStateException("A movie changed while the backup was being created: ${file.name}")
+        if (expectedHash != null && writtenHash != expectedHash) throw IllegalStateException("A movie changed while the backup was being created: ${file.name}")
         return count
     }
 
