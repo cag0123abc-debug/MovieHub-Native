@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:padding="12dp"
+    android:layout_marginBottom="8dp" android:background="@drawable/bg_card">
+    <TextView android:id="@+id/trashTitle" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:text="Movie title" android:textSize="16sp"
+        android:textStyle="bold" android:textColor="@color/textPrimary"/>
+    <TextView android:id="@+id/trashMeta" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="3dp"
+        android:text="1.2 GB · Deleted date" android:textSize="12sp"
+        android:textColor="@color/textSecondary"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:layout_marginTop="8dp">
+        <Button android:id="@+id/restoreBtn" android:layout_width="0dp"
+            android:layout_height="wrap_content" android:layout_weight="1"
+            android:text="Restore" android:textAllCaps="false"
+            android:textColor="#FFFFFF" android:background="@drawable/bg_primary_btn"/>
+        <Button android:id="@+id/deleteForeverBtn" android:layout_width="0dp"
+            android:layout_height="wrap_content" android:layout_weight="1"
+            android:layout_marginStart="8dp" android:text="Delete forever"
+            android:textAllCaps="false" android:textColor="#FF6B81"
+            android:background="@drawable/bg_ghost_btn"/>
+    </LinearLayout>
+</LinearLayout>
