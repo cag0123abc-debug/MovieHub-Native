@@ -35,7 +35,7 @@ data class Folder(
     var createdAt: Long = System.currentTimeMillis()
 )
 
-class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null, 6) {
+class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null, 7) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE movies(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -67,7 +67,35 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
             try { db.execSQL("ALTER TABLE movies ADD COLUMN folder_id INTEGER DEFAULT 0") } catch (e: Exception) { }
         }
         if (old < 6) {
-            db.execSQL("ALTER TABLE movies ADD COLUMN deleted_at INTEGER DEFAULT 0")
+            try { db.execSQL("ALTER TABLE movies ADD COLUMN deleted_at INTEGER DEFAULT 0") } catch (e: Exception) { }
+        }
+        if (old < 7) {
+            try { ensureMovieColumns(db) } catch (e: Exception) { }
+            try { db.execSQL("CREATE TABLE IF NOT EXISTS folders(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, type TEXT DEFAULT 'movie', created_at INTEGER)") } catch (e: Exception) { }
+        }
+
+    }
+
+
+    private fun ensureMovieColumns(db: SQLiteDatabase) {
+        val existing = mutableSetOf<String>()
+        try {
+            db.rawQuery("PRAGMA table_info(movies)", null).use { c ->
+                while (c.moveToNext()) existing.add(c.getString(1))
+            }
+        } catch (e: Exception) { return }
+        val wanted = linkedMapOf(
+            "source_uri" to "TEXT",
+            "original_deleted" to "INTEGER DEFAULT 1",
+            "favorite" to "INTEGER DEFAULT 0",
+            "user_rating" to "INTEGER DEFAULT 0",
+            "folder_id" to "INTEGER DEFAULT 0",
+            "deleted_at" to "INTEGER DEFAULT 0"
+        )
+        wanted.forEach { (col, def) ->
+            if (col !in existing) {
+                try { db.execSQL("ALTER TABLE movies ADD COLUMN $col $def") } catch (e: Exception) { }
+            }
         }
     }
 
@@ -107,9 +135,23 @@ class MovieDb(context: Context) : SQLiteOpenHelper(context, "moviehub.db", null,
     fun recentlyDeleted(): List<Movie> = all(includeDeleted = true).filter { it.deletedAt > 0 }
     fun byId(id: Long): Movie? = all().firstOrNull { it.id == id }
     fun byHash(hash: String): Movie? = all(includeDeleted = true).firstOrNull { it.hash == hash && hash.isNotEmpty() }
+    private var cachedHasDeletedAt: Boolean? = null
+    private fun hasDeletedAtColumn(db: SQLiteDatabase): Boolean {
+        cachedHasDeletedAt?.let { return it }
+        val found = try {
+            var ok = false
+            db.rawQuery("PRAGMA table_info(movies)", null).use { c ->
+                while (c.moveToNext()) { if (c.getString(1) == "deleted_at") ok = true }
+            }
+            ok
+        } catch (e: Exception) { false }
+        cachedHasDeletedAt = found
+        return found
+    }
+
     fun all(includeDeleted: Boolean = false): List<Movie> {
         val list = mutableListOf<Movie>(); val db = readableDatabase
-        val selection = if (includeDeleted) null else "deleted_at=0"
+        val selection = if (includeDeleted || !hasDeletedAtColumn(db)) null else "deleted_at=0"
         db.query("movies", null, selection, null, null, null, "added_at DESC").use { c ->
             while (c.moveToNext()) {
                 list.add(Movie(
