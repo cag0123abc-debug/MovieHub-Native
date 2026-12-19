@@ -71,8 +71,10 @@ class MainActivity : AppCompatActivity() {
         emptyText = findViewById(R.id.emptyText)
         val search: EditText = findViewById(R.id.searchInput)
 
-        continueAdapter = MovieAdapter(R.layout.item_continue, emptyList()) { openDetail(it) }
-        libraryAdapter = MovieAdapter(R.layout.item_movie, emptyList()) { openDetail(it) }
+        continueAdapter = MovieAdapter(R.layout.item_continue, emptyList(),
+            onClick = { playMovie(it) }, onLongClick = { openDetail(it) })
+        libraryAdapter = MovieAdapter(R.layout.item_movie, emptyList(),
+            onClick = { playMovie(it) }, onLongClick = { openDetail(it) })
         continueRv.adapter = continueAdapter
         continueRv.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         val chipsRv: RecyclerView = findViewById(R.id.chipsRv)
@@ -152,6 +154,10 @@ class MainActivity : AppCompatActivity() {
             findViewById<RecyclerView>(R.id.libraryRv).layoutManager = GridLayoutManager(this, span)
         }
         refresh()
+    }
+
+    private fun playMovie(m: Movie) {
+        startActivity(Intent(this, PlayerActivity::class.java).putExtra("id", m.id))
     }
 
     private fun openDetail(m: Movie) {

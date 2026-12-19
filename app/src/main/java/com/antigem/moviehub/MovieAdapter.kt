@@ -11,7 +11,8 @@ import androidx.recyclerview.widget.RecyclerView
 class MovieAdapter(
     private val layoutRes: Int,
     private var items: List<Movie>,
-    private val onClick: (Movie) -> Unit
+    private val onClick: (Movie) -> Unit,
+    private val onLongClick: (Movie) -> Unit = {}
 ) : RecyclerView.Adapter<MovieAdapter.VH>() {
 
     class VH(v: View) : RecyclerView.ViewHolder(v) {
@@ -34,6 +35,7 @@ class MovieAdapter(
         h.progress.progress = pct
         h.progress.visibility = if (pct in 1..99) View.VISIBLE else View.INVISIBLE
         h.itemView.setOnClickListener { onClick(m) }
+        h.itemView.setOnLongClickListener { onLongClick(m); true }
     }
 }
 
