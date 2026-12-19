@@ -17,8 +17,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.File
 
 class MainActivity : AppCompatActivity() {
@@ -528,21 +526,6 @@ class MainActivity : AppCompatActivity() {
                 refresh()
             }
         }.start()
-    }
-
-    private fun exportMetadata(uri: Uri) {
-        try {
-            val arr = JSONArray()
-            db.all().forEach { m ->
-                arr.put(JSONObject().apply {
-                    put("title", m.title); put("synopsis", m.synopsis); put("genre", m.genre); put("year", m.year)
-                    put("hash", m.hash); put("sizeBytes", m.sizeBytes); put("posMs", m.posMs); put("durationMs", m.durationMs)
-                    put("watchlist", m.watchlist); put("favorite", m.favorite); put("userRating", m.userRating)
-                })
-            }
-            contentResolver.openOutputStream(uri)?.use { it.write(arr.toString(2).toByteArray()) }
-            Toast.makeText(this, "Backup exported", Toast.LENGTH_SHORT).show()
-        } catch (e: Exception) { Toast.makeText(this, "Export failed: ${e.message}", Toast.LENGTH_LONG).show() }
     }
 
     private fun handleShareIntent(intent: Intent?) {
