@@ -62,6 +62,21 @@ class MovieAdapter(
         h.sub.text = metaParts.joinToString(" · ").ifEmpty { MovieStorage.humanSize(m.sizeBytes) }
         h.itemView.setBackgroundColor(
             if (selectionMode && selectedIds.contains(m.id)) 0x338B5CF6 else android.graphics.Color.TRANSPARENT)
+        // Subtle native press feedback for poster and continue-watching cards.
+        h.itemView.animate().cancel()
+        h.itemView.scaleX = 1f
+        h.itemView.scaleY = 1f
+        h.itemView.setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    view.animate().scaleX(0.975f).scaleY(0.975f).setDuration(90).start()
+                }
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(130).start()
+                }
+            }
+            false
+        }
         val pct = if (m.durationMs > 0) ((m.posMs * 100) / m.durationMs).toInt().coerceIn(0, 100) else 0
         h.progress.progress = pct
         h.progress.visibility = if (pct in 1..99) View.VISIBLE else View.INVISIBLE
