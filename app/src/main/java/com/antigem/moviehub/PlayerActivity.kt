@@ -111,7 +111,7 @@ class PlayerActivity : AppCompatActivity() {
             setTextColor(0xFFFFFFFF.toInt())
             background = resources.getDrawable(R.drawable.bg_ghost_btn, null)
             minWidth = (48 * resources.displayMetrics.density).toInt()
-            b.minHeight = (44 * resources.displayMetrics.density).toInt()
+            minHeight = (44 * resources.displayMetrics.density).toInt()
             layoutParams = FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { setMargins(24) }
             setOnClickListener { cycleSpeed() }
         }
@@ -131,7 +131,7 @@ class PlayerActivity : AppCompatActivity() {
                 background = resources.getDrawable(R.drawable.bg_ghost_btn, null)
                 setOnClickListener { action() }
             }
-            minHeight = (44 * resources.displayMetrics.density).toInt()
+            b.minHeight = (44 * resources.displayMetrics.density).toInt()
             val lp = LinearLayout.LayoutParams(-2, -2)
             lp.marginStart = (6 * resources.displayMetrics.density).toInt()
             lp.marginEnd = (6 * resources.displayMetrics.density).toInt()
