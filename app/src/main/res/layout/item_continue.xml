@@ -1,7 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="248dp" android:layout_height="wrap_content" android:orientation="vertical" android:padding="7dp">
-    <ImageView android:id="@+id/poster" android:layout_width="match_parent" android:layout_height="140dp" android:scaleType="centerCrop" android:background="@drawable/bg_poster" android:clipToOutline="true"/>
-    <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:maxLines="1" android:ellipsize="end" android:textStyle="bold" android:textSize="13sp" android:textColor="@color/textPrimary"/>
-    <TextView android:id="@+id/sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="@color/textSecondary"/>
-    <ProgressBar android:id="@+id/progress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="4dp" android:max="100" android:progressTint="#8B5CF6"/>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="260dp" android:layout_height="wrap_content"
+    android:orientation="vertical" android:padding="6dp">
+    <FrameLayout android:layout_width="match_parent" android:layout_height="148dp"
+        android:background="@drawable/bg_card" android:padding="3dp">
+        <ImageView android:id="@+id/poster" android:layout_width="match_parent"
+            android:layout_height="match_parent" android:scaleType="centerCrop"
+            android:background="@drawable/bg_poster" android:clipToOutline="true"/>
+    </FrameLayout>
+    <TextView android:id="@+id/title" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="8dp"
+        android:maxLines="1" android:ellipsize="end" android:textStyle="bold"
+        android:textSize="13sp" android:textColor="@color/textPrimary"/>
+    <TextView android:id="@+id/sub" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="2dp"
+        android:textSize="11sp" android:textColor="@color/textSecondary"/>
+    <ProgressBar android:id="@+id/progress" style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent" android:layout_height="3dp"
+        android:layout_marginTop="5dp" android:max="100" android:progressTint="@color/accent"/>
 </LinearLayout>
