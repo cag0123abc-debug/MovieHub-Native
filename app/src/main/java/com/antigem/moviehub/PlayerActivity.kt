@@ -16,6 +16,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.Toast
+import android.widget.TextView
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.appcompat.app.AppCompatActivity
@@ -70,6 +71,23 @@ class PlayerActivity : AppCompatActivity() {
         playerView = view
         root.addView(view)
 
+        // Compact title identity keeps the viewer oriented without covering playback controls.
+        val titlePlate = TextView(this).apply {
+            text = movie.title
+            textSize = 14f
+            setTextColor(0xFFFFFFFF.toInt())
+            setPadding(18, 12, 18, 12)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            background = resources.getDrawable(R.drawable.bg_ghost_btn, null)
+            alpha = 0.94f
+            layoutParams = FrameLayout.LayoutParams(
+                (resources.displayMetrics.widthPixels * 0.58f).toInt().coerceAtMost(520),
+                -2, Gravity.TOP or Gravity.START
+            ).apply { setMargins(24) }
+        }
+        root.addView(titlePlate)
+
         val p = ExoPlayer.Builder(this).build()
         player = p
         view.player = p
@@ -92,6 +110,8 @@ class PlayerActivity : AppCompatActivity() {
             text = "1.0×"; isAllCaps = false
             setTextColor(0xFFFFFFFF.toInt())
             background = resources.getDrawable(R.drawable.bg_ghost_btn, null)
+            minWidth = (48 * resources.displayMetrics.density).toInt()
+            minHeight = (44 * resources.displayMetrics.density).toInt()
             layoutParams = FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { setMargins(24) }
             setOnClickListener { cycleSpeed() }
         }
@@ -111,7 +131,10 @@ class PlayerActivity : AppCompatActivity() {
                 background = resources.getDrawable(R.drawable.bg_ghost_btn, null)
                 setOnClickListener { action() }
             }
-            val lp = LinearLayout.LayoutParams(-2, -2); lp.marginStart = 16; lp.marginEnd = 16
+            minHeight = (44 * resources.displayMetrics.density).toInt()
+            val lp = LinearLayout.LayoutParams(-2, -2)
+            lp.marginStart = (6 * resources.displayMetrics.density).toInt()
+            lp.marginEnd = (6 * resources.displayMetrics.density).toInt()
             b.layoutParams = lp
             return b
         }
