@@ -235,7 +235,8 @@ class MainActivity : AppCompatActivity() {
         findViewById<RecyclerView>(R.id.chipsRv).visibility = if (genres.isEmpty()) View.GONE else View.VISIBLE
         val filtered = movieItems.filter { m ->
             val matchesQ = query.isEmpty() || m.title.lowercase().contains(query) ||
-                m.genre.lowercase().contains(query) || m.year.contains(query)
+                m.genre.lowercase().contains(query) || m.year.contains(query) ||
+                m.synopsis.lowercase().contains(query)
             val matchesG = genreFilter.isEmpty() || m.genre.trim().equals(genreFilter, ignoreCase = true)
             matchesQ && matchesG && (!watchlistOnly || m.watchlist == 1)
         }
@@ -343,23 +344,34 @@ class MainActivity : AppCompatActivity() {
 
     private fun showMoreMenu() {
         val items = arrayOf(
-            "📺  TV Shows", "☆  Watchlist", "📁  Folders", "📊  Viewing stats",
-            "🧹  Cleanup Center", "🗑  Recently Deleted", "💾  Storage & Backup"
+            "🎲  Surprise Me", "📺  TV Shows", "☆  Watchlist", "📁  Folders",
+            "📊  Viewing stats", "🧹  Cleanup Center", "🗑  Recently Deleted", "💾  Storage & Backup"
         )
         AlertDialog.Builder(this)
             .setTitle("More")
             .setItems(items) { _, which ->
                 when (which) {
-                    0 -> startActivity(Intent(this, ShowLibraryActivity::class.java))
-                    1 -> findViewById<Button>(R.id.watchlistBtn)?.performClick()
-                    2 -> scrollToView(R.id.foldersRv)
-                    3 -> showViewingStats()
-                    4 -> startActivity(Intent(this, CleanupActivity::class.java))
-                    5 -> startActivity(Intent(this, TrashActivity::class.java))
-                    6 -> showStorage()
+                    0 -> showSurpriseMe()
+                    1 -> startActivity(Intent(this, ShowLibraryActivity::class.java))
+                    2 -> findViewById<Button>(R.id.watchlistBtn)?.performClick()
+                    3 -> scrollToView(R.id.foldersRv)
+                    4 -> showViewingStats()
+                    5 -> startActivity(Intent(this, CleanupActivity::class.java))
+                    6 -> startActivity(Intent(this, TrashActivity::class.java))
+                    7 -> showStorage()
                 }
             }
             .show()
+    }
+
+    private fun showSurpriseMe() {
+        val candidates = db.all().filter { it.showId == 0L }
+        val pick = candidates.randomOrNull()
+        if (pick == null) {
+            Toast.makeText(this, "Add a movie first and MovieHub can pick one for you.", Toast.LENGTH_LONG).show()
+            return
+        }
+        openDetail(pick)
     }
 
     private fun updateHero(f: Movie?) {
