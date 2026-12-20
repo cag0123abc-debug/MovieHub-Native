@@ -513,28 +513,86 @@ class MainActivity : AppCompatActivity() {
         val count = db.all().size
         val trashedCount = db.recentlyDeleted().size
         val free = MovieStorage.freeBytes(this)
-        val msg = "Movies in library: $count\nRecently Deleted: $trashedCount\nSpace used: ${MovieStorage.humanSize(total)}" +
-            (if (free >= 0) "\nFree space on device: ${MovieStorage.humanSize(free)}" else "")
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
         val container = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(48, 24, 48, 8)
+            setPadding(dp(18), dp(14), dp(18), dp(8))
+            setBackgroundResource(R.drawable.bg_card)
         }
         container.addView(TextView(this).apply {
-            text = msg + "\n\nTip: move movies to Recently Deleted, then permanently delete them there to reclaim space."
-            setTextColor(0xFF333333.toInt())
+            text = "YOUR LIBRARY"
+            textSize = 10f
+            letterSpacing = 0.14f
+            setTextColor(getColor(R.color.accent))
         })
-        fun actionBtn(label: String, action: () -> Unit): Button {
-            val b = Button(this).apply { text = label; isAllCaps = false }
-            b.setOnClickListener { action() }
-            container.addView(b)
-            return b
+        container.addView(TextView(this).apply {
+            text = "$count movies  ·  $trashedCount recently deleted"
+            textSize = 17f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(getColor(R.color.textPrimary))
+            setPadding(0, dp(5), 0, dp(12))
+        })
+        val metrics = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            setBackgroundResource(R.drawable.bg_sidebar)
         }
-        val dialog = AlertDialog.Builder(this).setTitle("Storage").setView(container)
+        fun metric(label: String, value: String) {
+            metrics.addView(TextView(this@MainActivity).apply {
+                text = label.uppercase()
+                textSize = 10f
+                letterSpacing = 0.1f
+                setTextColor(getColor(R.color.textMuted))
+            })
+            metrics.addView(TextView(this@MainActivity).apply {
+                text = value
+                textSize = 18f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(getColor(R.color.textPrimary))
+                setPadding(0, dp(2), 0, dp(10))
+            })
+        }
+        metric("Media stored in MovieHub", MovieStorage.humanSize(total))
+        if (free >= 0) metric("Device space available", MovieStorage.humanSize(free))
+        container.addView(metrics)
+        container.addView(TextView(this).apply {
+            text = "Backups include your video files, posters, folders and library details. Restore merges with your current library instead of replacing it."
+            textSize = 12f
+            setTextColor(getColor(R.color.textSecondary))
+            setPadding(0, dp(12), 0, dp(8))
+        })
+        fun actionBtn(label: String, primary: Boolean = false, action: () -> Unit) {
+            val b = Button(this).apply {
+                text = label
+                isAllCaps = false
+                minHeight = dp(46)
+                setTextColor(if (primary) 0xFFFFFFFF.toInt() else getColor(R.color.textPrimary))
+                setBackgroundResource(if (primary) R.drawable.bg_primary_btn else R.drawable.bg_ghost_btn)
+            }
+            b.setOnClickListener { action() }
+            container.addView(b, android.widget.LinearLayout.LayoutParams(-1, dp(46)).apply {
+                topMargin = dp(7)
+            })
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("Storage & Backup").setView(container)
             .setNegativeButton("Close", null).create()
-        actionBtn("Export full library backup (.zip)") { dialog.dismiss(); createBackup.launch("MovieHub-library-backup.zip") }
-        actionBtn("Restore library backup (.zip)") { dialog.dismiss(); pickBackup.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/json", "application/octet-stream")) }
-        actionBtn("Recently Deleted") { dialog.dismiss(); startActivity(Intent(this, TrashActivity::class.java)) }
-        actionBtn("Cleanup center") { dialog.dismiss(); startActivity(Intent(this, CleanupActivity::class.java)) }
+        actionBtn("Export full library backup", true) {
+            dialog.dismiss()
+            createBackup.launch("MovieHub-library-backup.zip")
+        }
+        actionBtn("Restore library backup") {
+            dialog.dismiss()
+            pickBackup.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/json", "application/octet-stream"))
+        }
+        actionBtn("Recently Deleted") {
+            dialog.dismiss()
+            startActivity(Intent(this, TrashActivity::class.java))
+        }
+        actionBtn("Cleanup Center") {
+            dialog.dismiss()
+            startActivity(Intent(this, CleanupActivity::class.java))
+        }
         dialog.show()
     }
 
