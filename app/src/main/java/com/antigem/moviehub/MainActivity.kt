@@ -132,6 +132,7 @@ class MainActivity : AppCompatActivity() {
             watchlistOnly = !watchlistOnly
             wlBtn.text = if (watchlistOnly) "★ Watchlist" else "☆ Watchlist"
             refresh()
+            scrollToView(R.id.libraryRv)
         }
         findViewById<Button>(R.id.storageBtn).setOnClickListener { showStorage() }
         findViewById<Button>(R.id.tvShowsBtn).setOnClickListener { startActivity(Intent(this, ShowLibraryActivity::class.java)) }
@@ -249,6 +250,23 @@ class MainActivity : AppCompatActivity() {
             else -> filtered
         }
         libraryAdapter.submit(sorted)
+        val libraryTitle = findViewById<TextView>(R.id.libraryHeaderText)
+        val libraryCount = findViewById<TextView>(R.id.libraryCountText)
+        libraryTitle.text = if (watchlistOnly) "Your Watchlist" else "Your Library"
+        libraryCount.text = if (watchlistOnly) {
+            "${sorted.size} saved title(s) · your personal watch-later shelf"
+        } else {
+            "${sorted.size} movie(s) · ${movieItems.size} in your collection"
+        }
+        emptyText.text = if (watchlistOnly) {
+            if (movieItems.isEmpty()) "Your library is empty. Import a movie to start building your watchlist."
+            else "Your watchlist is empty. Open a movie and tap Add to Watchlist to save it here."
+        } else if (query.isNotEmpty() || genreFilter.isNotEmpty()) {
+            "No movies match these filters. Try another search or genre."
+        } else {
+            "No movies yet.\\nTap + Import to move a movie into MovieHub."
+        }
+        emptyText.visibility = if (sorted.isEmpty()) View.VISIBLE else View.GONE
         val cont = all.filter { it.posMs > 5000 && (it.durationMs == 0L || it.posMs < it.durationMs * 0.97) }
             .sortedByDescending { it.updatedAt }
         continueAdapter.submit(cont)
@@ -263,7 +281,6 @@ class MainActivity : AppCompatActivity() {
         updateHero(cont.firstOrNull() ?: movieItems.firstOrNull())
         continueRv.visibility = if (cont.isEmpty()) View.GONE else View.VISIBLE
         findViewById<View>(R.id.continueLabel).visibility = continueRv.visibility
-        emptyText.visibility = if (movieItems.isEmpty()) View.VISIBLE else View.GONE
     }
 
 
