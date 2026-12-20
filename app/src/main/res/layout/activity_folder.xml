@@ -1,18 +1,66 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="22dp">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-        <TextView android:id="@+id/folderNameText" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Folder" android:textSize="28sp" android:textStyle="bold" android:textColor="@color/textPrimary" android:maxLines="1" android:ellipsize="end"/>
-        <Button android:id="@+id/watchBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="▶ Watch" android:textAllCaps="false" android:textColor="#FFFFFF" android:background="@drawable/bg_primary_btn"/>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/bg_main"
+    android:paddingStart="20dp" android:paddingEnd="20dp" android:paddingTop="18dp" android:paddingBottom="12dp">
+
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="YOUR COLLECTION" android:textColor="@color/accent"
+        android:textSize="10sp" android:textStyle="bold" android:letterSpacing="0.16"/>
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="6dp">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:orientation="vertical">
+            <TextView android:id="@+id/folderNameText" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:text="Folder" android:textSize="28sp"
+                android:textStyle="bold" android:textColor="@color/textPrimary"
+                android:maxLines="1" android:ellipsize="end"/>
+            <TextView android:id="@+id/folderMetaText" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="3dp"
+                android:textColor="@color/textSecondary" android:textSize="13sp"/>
+        </LinearLayout>
+        <Button android:id="@+id/watchBtn" android:layout_width="wrap_content"
+            android:layout_height="44dp" android:minHeight="44dp" android:text="▶ Watch"
+            android:textAllCaps="false" android:textColor="#FFFFFF" android:background="@drawable/bg_primary_btn"/>
     </LinearLayout>
-    <TextView android:id="@+id/folderMetaText" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/textSecondary"/>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
-        <Button android:id="@+id/addExistingBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="+ Add movies" android:textAllCaps="false" android:textColor="#FFFFFF" android:background="@drawable/bg_primary_btn"/>
-        <Button android:id="@+id/importNewBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="Import new" android:textAllCaps="false" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
-        <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
-        <Button android:id="@+id/renameBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Rename" android:textAllCaps="false" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
-        <Button android:id="@+id/deleteFolderBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="Delete folder" android:textAllCaps="false" android:textColor="#FF6B81" android:background="@drawable/bg_ghost_btn"/>
-    </LinearLayout>
-    <TextView android:id="@+id/folderHint" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Tap to play · hold for details" android:textSize="12sp" android:textColor="@color/textSecondary"/>
-    <androidx.recyclerview.widget.RecyclerView android:id="@+id/folderRv" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="8dp" android:clipToPadding="false"/>
-    <TextView android:id="@+id/folderEmpty" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:padding="20dp" android:textColor="@color/textSecondary" android:text="This folder is empty.\nAdd movies or import new ones above."/>
+
+    <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="14dp" android:scrollbars="none" android:fillViewport="false">
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical">
+            <Button android:id="@+id/addExistingBtn" android:layout_width="wrap_content"
+                android:layout_height="44dp" android:minHeight="44dp" android:text="+ Add movies"
+                android:textAllCaps="false" android:textColor="#FFFFFF" android:background="@drawable/bg_primary_btn"/>
+            <Button android:id="@+id/importNewBtn" android:layout_width="wrap_content"
+                android:layout_height="44dp" android:minHeight="44dp" android:layout_marginStart="8dp"
+                android:text="Import new" android:textAllCaps="false" android:textColor="@color/textPrimary"
+                android:background="@drawable/bg_ghost_btn"/>
+            <Button android:id="@+id/renameBtn" android:layout_width="wrap_content"
+                android:layout_height="44dp" android:minHeight="44dp" android:layout_marginStart="8dp"
+                android:text="Rename" android:textAllCaps="false" android:textColor="@color/textPrimary"
+                android:background="@drawable/bg_ghost_btn"/>
+            <Button android:id="@+id/deleteFolderBtn" android:layout_width="wrap_content"
+                android:layout_height="44dp" android:minHeight="44dp" android:layout_marginStart="8dp"
+                android:text="Delete folder" android:textAllCaps="false" android:textColor="#FFFF7185"
+                android:background="@drawable/bg_ghost_btn"/>
+        </LinearLayout>
+    </HorizontalScrollView>
+
+    <TextView android:id="@+id/folderHint" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="18dp"
+        android:text="IN THIS COLLECTION" android:textSize="11sp" android:textStyle="bold"
+        android:letterSpacing="0.12" android:textColor="@color/textMuted"/>
+
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:layout_marginTop="10dp">
+        <androidx.recyclerview.widget.RecyclerView android:id="@+id/folderRv"
+            android:layout_width="match_parent" android:layout_height="match_parent"
+            android:clipToPadding="false" android:paddingBottom="16dp"/>
+        <TextView android:id="@+id/folderEmpty" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_gravity="center"
+            android:gravity="center" android:padding="28dp" android:background="@drawable/bg_card"
+            android:text="This collection is waiting for its first movie.\n\nAdd titles from your library or import new videos to get started."
+            android:textColor="@color/textSecondary" android:textSize="14sp"/>
+    </FrameLayout>
 </LinearLayout>
