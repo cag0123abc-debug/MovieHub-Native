@@ -1,139 +1,134 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal">
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:background="@color/bg">
 
-    <!-- Tablet sidebar (shown >=600dp smallest width by MainActivity) -->
-    <LinearLayout android:id="@+id/sidebarNav" android:layout_width="@dimen/nav_sidebar_width" android:layout_height="match_parent" android:orientation="vertical" android:background="@drawable/bg_sidebar" android:padding="16dp" android:visibility="gone">
+    <LinearLayout android:id="@+id/sidebarNav" android:layout_width="@dimen/nav_sidebar_width"
+        android:layout_height="match_parent" android:orientation="vertical"
+        android:background="@drawable/bg_sidebar" android:padding="18dp" android:visibility="gone">
         <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal">
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="MOVIE" android:textSize="22sp" android:textStyle="bold" android:textColor="@color/textPrimary"/>
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="HUB" android:textSize="22sp" android:textStyle="bold" android:textColor="@color/accent"/>
         </LinearLayout>
-        <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="14dp" android:layout_marginBottom="14dp" android:background="@color/divider"/>
-        <Button android:id="@+id/sideHomeBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="6dp" android:gravity="start" android:paddingStart="14dp" android:text="🏠  Home" android:textAllCaps="false" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
-        <Button android:id="@+id/sideLibraryBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="6dp" android:gravity="start" android:paddingStart="14dp" android:text="🎞  Library" android:textAllCaps="false" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
-        <Button android:id="@+id/sideSearchBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="6dp" android:gravity="start" android:paddingStart="14dp" android:text="🔍  Search" android:textAllCaps="false" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
-        <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="8dp" android:layout_marginBottom="10dp" android:background="@color/divider"/>
-        <Button android:id="@+id/sideTvBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="6dp" android:gravity="start" android:paddingStart="14dp" android:text="📺  TV Shows" android:textAllCaps="false" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
-        <Button android:id="@+id/sideStatsBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="6dp" android:gravity="start" android:paddingStart="14dp" android:text="📊  Statistics" android:textAllCaps="false" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
-        <Button android:id="@+id/sideMoreBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="start" android:paddingStart="14dp" android:text="⋯  More" android:textAllCaps="false" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="YOUR PERSONAL CINEMA" android:textSize="9sp" android:letterSpacing="0.16" android:textColor="@color/textMuted"/>
+        <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="22dp" android:layout_marginBottom="16dp" android:background="@color/divider"/>
+        <Button android:id="@+id/sideHomeBtn" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginBottom="8dp" android:gravity="start|center_vertical" android:paddingStart="16dp" android:text="⌂   Home" android:textAllCaps="false" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
+        <Button android:id="@+id/sideLibraryBtn" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginBottom="8dp" android:gravity="start|center_vertical" android:paddingStart="16dp" android:text="▤   My Library" android:textAllCaps="false" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
+        <Button android:id="@+id/sideSearchBtn" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginBottom="8dp" android:gravity="start|center_vertical" android:paddingStart="16dp" android:text="⌕   Search" android:textAllCaps="false" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
+        <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="12dp" android:layout_marginBottom="12dp" android:background="@color/divider"/>
+        <Button android:id="@+id/sideTvBtn" android:layout_width="match_parent" android:layout_height="52dp" android:gravity="start|center_vertical" android:paddingStart="16dp" android:text="▣   TV Shows" android:textAllCaps="false" android:textColor="@color/textSecondary" android:background="@drawable/bg_ghost_btn"/>
+        <Button android:id="@+id/sideStatsBtn" android:layout_width="match_parent" android:layout_height="52dp" android:gravity="start|center_vertical" android:paddingStart="16dp" android:text="◷   Your Stats" android:textAllCaps="false" android:textColor="@color/textSecondary" android:background="@drawable/bg_ghost_btn"/>
+        <Button android:id="@+id/sideMoreBtn" android:layout_width="match_parent" android:layout_height="52dp" android:gravity="start|center_vertical" android:paddingStart="16dp" android:text="•••   More" android:textAllCaps="false" android:textColor="@color/textSecondary" android:background="@drawable/bg_ghost_btn"/>
         <View android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1"/>
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Your personal cinema" android:textSize="12sp" android:textColor="@color/textMuted"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="A little something worth watching." android:textSize="11sp" android:textColor="@color/textMuted"/>
     </LinearLayout>
 
     <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical">
-    <androidx.core.widget.NestedScrollView android:id="@+id/homeScroll" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true">
-<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
+        <androidx.core.widget.NestedScrollView android:id="@+id/homeScroll" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true" android:clipToPadding="false">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingBottom="28dp">
 
-    <!-- Top bar row 1: wordmark + primary import -->
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="MOVIE" android:textSize="24sp" android:textStyle="bold" android:textColor="@color/textPrimary"/>
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="HUB" android:textSize="24sp" android:textStyle="bold" android:textColor="@color/accent"/>
-        <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
-        <Button android:id="@+id/importBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="+ Import" android:textAllCaps="false" android:textColor="#FFFFFF" android:background="@drawable/bg_primary_btn"/>
-    </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="64dp" android:gravity="center_vertical" android:paddingStart="22dp" android:paddingEnd="22dp" android:orientation="horizontal">
+                    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical">
+                        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="MOVIE" android:textSize="21sp" android:textStyle="bold" android:textColor="@color/textPrimary"/>
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="HUB" android:textSize="21sp" android:textStyle="bold" android:textColor="@color/accent"/>
+                        </LinearLayout>
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="YOUR SCREEN. YOUR STORIES." android:textSize="8sp" android:letterSpacing="0.18" android:textColor="@color/textMuted"/>
+                    </LinearLayout>
+                    <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
+                    <Button android:id="@+id/importBtn" android:layout_width="wrap_content" android:layout_height="42dp" android:minHeight="42dp" android:text="+  Add to library" android:textAllCaps="false" android:textStyle="bold" android:textColor="#FFFFFF" android:background="@drawable/bg_primary_btn"/>
+                </LinearLayout>
 
-    <!-- Top bar row 2: secondary actions, evenly spread -->
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
-        <Button android:id="@+id/folderBtn" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="📁 Folder" android:textAllCaps="false" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
-        <Button android:id="@+id/watchlistBtn" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:layout_weight="1" android:text="☆ Watchlist" android:textAllCaps="false" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
-        <Button android:id="@+id/storageBtn" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:layout_weight="1" android:text="Storage" android:textAllCaps="false" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
-        <Button android:id="@+id/tvShowsBtn" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:layout_weight="1" android:text="📺 Shows" android:textAllCaps="false" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
-    </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingBottom="12dp">
+                    <Button android:id="@+id/folderBtn" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:text="Collections" android:textAllCaps="false" android:textSize="11sp" android:textColor="@color/textSecondary" android:background="@drawable/bg_ghost_btn"/>
+                    <Button android:id="@+id/watchlistBtn" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:layout_marginStart="6dp" android:text="♡ Watchlist" android:textAllCaps="false" android:textSize="11sp" android:textColor="@color/textSecondary" android:background="@drawable/bg_ghost_btn"/>
+                    <Button android:id="@+id/storageBtn" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:layout_marginStart="6dp" android:text="Storage" android:textAllCaps="false" android:textSize="11sp" android:textColor="@color/textSecondary" android:background="@drawable/bg_ghost_btn"/>
+                    <Button android:id="@+id/tvShowsBtn" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:layout_marginStart="6dp" android:text="TV Shows" android:textAllCaps="false" android:textSize="11sp" android:textColor="@color/textSecondary" android:background="@drawable/bg_ghost_btn"/>
+                    <Button android:id="@+id/statsBtn" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:layout_marginStart="6dp" android:text="Stats" android:textAllCaps="false" android:textSize="11sp" android:textColor="@color/textSecondary" android:background="@drawable/bg_ghost_btn"/>
+                </LinearLayout>
 
-    <Button android:id="@+id/statsBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="📊 Viewing stats" android:textAllCaps="false" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="22dp" android:paddingEnd="22dp" android:paddingTop="12dp" android:text="TONIGHT, STARTS HERE" android:textColor="@color/accent2" android:textSize="10sp" android:textStyle="bold" android:letterSpacing="0.2"/>
+                <FrameLayout android:id="@+id/heroContainer" android:layout_width="match_parent" android:layout_height="390dp" android:layout_marginStart="16dp" android:layout_marginEnd="16dp" android:layout_marginTop="10dp" android:background="@drawable/bg_hero" android:clipToOutline="true">
+                    <ImageView android:id="@+id/heroPoster" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop"/>
+                    <View android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/bg_hero_overlay"/>
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:orientation="vertical" android:padding="22dp">
+                        <TextView android:id="@+id/heroBadge" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="✦  CURATED FOR YOU" android:textSize="10sp" android:textStyle="bold" android:letterSpacing="0.1" android:textColor="#FFFFFF" android:background="@drawable/bg_primary_btn" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="6dp" android:paddingBottom="6dp"/>
+                        <TextView android:id="@+id/heroTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="Your next favorite starts here" android:textSize="34sp" android:fontFamily="sans" android:textStyle="bold" android:textColor="#FFFFFF" android:maxLines="2" android:ellipsize="end"/>
+                        <TextView android:id="@+id/heroMeta" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:text="Your collection, reimagined" android:textSize="13sp" android:textColor="#D7D9E5" android:maxLines="1" android:ellipsize="end"/>
+                        <TextView android:id="@+id/heroSynopsis" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="7dp" android:maxLines="2" android:ellipsize="end" android:textSize="12sp" android:textColor="#E3E8F5" android:visibility="gone"/>
+                        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:orientation="horizontal">
+                            <Button android:id="@+id/heroPlayBtn" android:layout_width="wrap_content" android:layout_height="46dp" android:minHeight="46dp" android:text="▶  Play now" android:textAllCaps="false" android:textStyle="bold" android:textColor="#FFFFFF" android:background="@drawable/bg_primary_btn"/>
+                            <Button android:id="@+id/heroDetailBtn" android:layout_width="wrap_content" android:layout_height="46dp" android:minHeight="46dp" android:layout_marginStart="10dp" android:text="More info" android:textAllCaps="false" android:textColor="#FFFFFF" android:background="@drawable/bg_ghost_btn"/>
+                        </LinearLayout>
+                    </LinearLayout>
+                </FrameLayout>
 
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginTop="18dp" android:text="DISCOVER YOUR NEXT WATCH"
-        android:textColor="@color/accent" android:textSize="10sp"
-        android:textStyle="bold" android:letterSpacing="0.14"/>
-    <EditText android:id="@+id/searchInput" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="12dp" android:background="@drawable/bg_search" android:paddingStart="18dp" android:paddingEnd="18dp" android:hint="🔍 Search titles, genres, years, descriptions…" android:textColorHint="#8A94AD" android:textColor="@color/textPrimary" android:singleLine="true"/>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:paddingStart="22dp" android:paddingEnd="22dp" android:orientation="horizontal" android:gravity="center_vertical">
+                    <EditText android:id="@+id/searchInput" android:layout_width="match_parent" android:layout_height="48dp" android:background="@drawable/bg_search" android:paddingStart="18dp" android:paddingEnd="18dp" android:hint="⌕   Search your movies, shows and genres" android:textColorHint="#8A94AD" android:textColor="@color/textPrimary" android:singleLine="true"/>
+                </LinearLayout>
 
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginTop="18dp" android:text="Featured in your collection"
-        android:textColor="@color/textSecondary" android:textSize="12sp"/>
-    <!-- Hero -->
-    <FrameLayout android:id="@+id/heroContainer" android:layout_width="match_parent" android:layout_height="300dp" android:layout_marginTop="22dp" android:background="@drawable/bg_hero" android:clipToOutline="true">
-        <ImageView android:id="@+id/heroPoster" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop"/>
-        <View android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/bg_hero_overlay"/>
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:orientation="vertical" android:padding="16dp">
-            <TextView android:id="@+id/heroBadge" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="▶ FEATURED" android:textSize="11sp" android:textStyle="bold" android:textColor="#FFFFFF" android:background="@drawable/bg_primary_btn" android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="3dp" android:paddingBottom="3dp"/>
-            <TextView android:id="@+id/heroTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Your library lives here" android:textSize="30sp" android:textStyle="bold" android:textColor="#FFFFFF" android:maxLines="1" android:ellipsize="end"/>
-            <TextView android:id="@+id/heroMeta" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Import a movie and it will feature here" android:textSize="13sp" android:textColor="#C9D2E8" android:maxLines="1" android:ellipsize="end"/>
-            <TextView android:id="@+id/heroSynopsis" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="2" android:ellipsize="end" android:textSize="13sp" android:textColor="#E3E8F5" android:visibility="gone"/>
-            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
-                <Button android:id="@+id/heroPlayBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="▶  Play" android:textAllCaps="false" android:textColor="#FFFFFF" android:background="@drawable/bg_primary_btn"/>
-                <Button android:id="@+id/heroDetailBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:text="Details" android:textAllCaps="false" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:paddingStart="22dp" android:paddingEnd="22dp" android:orientation="horizontal" android:gravity="center_vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Explore your library" android:textSize="20sp" android:textStyle="bold" android:textColor="@color/textPrimary"/>
+                    <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="QUICK ACCESS" android:textSize="9sp" android:textStyle="bold" android:letterSpacing="0.12" android:textColor="@color/textMuted"/>
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:paddingStart="16dp" android:paddingEnd="16dp" android:orientation="horizontal">
+                    <Button android:id="@+id/qaMoviesBtn" android:layout_width="0dp" android:layout_height="62dp" android:layout_weight="1" android:text="▤\nMovies" android:textAllCaps="false" android:textSize="12sp" android:textColor="@color/textPrimary" android:background="@drawable/bg_card"/>
+                    <Button android:id="@+id/qaTvBtn" android:layout_width="0dp" android:layout_height="62dp" android:layout_weight="1" android:layout_marginStart="8dp" android:text="▣\nTV Shows" android:textAllCaps="false" android:textSize="12sp" android:textColor="@color/textPrimary" android:background="@drawable/bg_card"/>
+                    <Button android:id="@+id/qaWatchlistBtn" android:layout_width="0dp" android:layout_height="62dp" android:layout_weight="1" android:layout_marginStart="8dp" android:text="♡\nWatchlist" android:textAllCaps="false" android:textSize="12sp" android:textColor="@color/textPrimary" android:background="@drawable/bg_card"/>
+                    <Button android:id="@+id/qaFoldersBtn" android:layout_width="0dp" android:layout_height="62dp" android:layout_weight="1" android:layout_marginStart="8dp" android:text="▱\nFolders" android:textAllCaps="false" android:textSize="12sp" android:textColor="@color/textPrimary" android:background="@drawable/bg_card"/>
+                    <Button android:id="@+id/qaStatsBtn" android:layout_width="0dp" android:layout_height="62dp" android:layout_weight="1" android:layout_marginStart="8dp" android:text="◷\nStats" android:textAllCaps="false" android:textSize="12sp" android:textColor="@color/textPrimary" android:background="@drawable/bg_card"/>
+                </LinearLayout>
+
+                <androidx.recyclerview.widget.RecyclerView android:id="@+id/chipsRv" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:paddingStart="16dp" android:paddingEnd="16dp"/>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:paddingStart="22dp" android:paddingEnd="22dp" android:orientation="horizontal" android:gravity="center_vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Your collections" android:textSize="19sp" android:textStyle="bold" android:textColor="@color/textPrimary"/>
+                    <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
+                    <Button android:id="@+id/newFolderBtn" android:layout_width="wrap_content" android:layout_height="38dp" android:text="+ Create" android:textAllCaps="false" android:textColor="@color/accent2" android:background="@drawable/bg_ghost_btn"/>
+                </LinearLayout>
+                <androidx.recyclerview.widget.RecyclerView android:id="@+id/foldersRv" android:layout_width="match_parent" android:layout_height="116dp" android:layout_marginTop="8dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:clipToPadding="false"/>
+
+                <TextView android:id="@+id/continueLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:paddingStart="22dp" android:paddingEnd="22dp" android:text="Pick up where you left off" android:textSize="19sp" android:textStyle="bold" android:textColor="@color/textPrimary"/>
+                <androidx.recyclerview.widget.RecyclerView android:id="@+id/continueRv" android:layout_width="match_parent" android:layout_height="165dp" android:layout_marginTop="6dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:clipToPadding="false"/>
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:paddingStart="22dp" android:paddingEnd="22dp" android:orientation="horizontal" android:gravity="center_vertical">
+                    <TextView android:id="@+id/recentLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Recently added" android:textSize="19sp" android:textStyle="bold" android:textColor="@color/textPrimary"/>
+                    <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
+                    <Button android:id="@+id/recentSeeAllBtn" android:layout_width="wrap_content" android:layout_height="38dp" android:text="View all  ›" android:textAllCaps="false" android:textSize="12sp" android:textColor="@color/accent2" android:background="@drawable/bg_ghost_btn"/>
+                </LinearLayout>
+                <androidx.recyclerview.widget.RecyclerView android:id="@+id/recentRv" android:layout_width="match_parent" android:layout_height="165dp" android:layout_marginTop="6dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:clipToPadding="false"/>
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:paddingStart="22dp" android:paddingEnd="22dp" android:orientation="horizontal" android:gravity="center_vertical">
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                        <TextView android:id="@+id/libraryHeaderText" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="All titles" android:textSize="22sp" android:textStyle="bold" android:textColor="@color/textPrimary"/>
+                        <TextView android:id="@+id/libraryCountText" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="Your collection, all in one place" android:textSize="12sp" android:textColor="@color/textSecondary"/>
+                    </LinearLayout>
+                    <Button android:id="@+id/selectBtn" android:layout_width="wrap_content" android:layout_height="38dp" android:text="Select" android:textAllCaps="false" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:paddingStart="18dp" android:paddingEnd="18dp" android:orientation="horizontal" android:gravity="center_vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Sort" android:textColor="@color/textSecondary" android:textSize="12sp"/>
+                    <Spinner android:id="@+id/sortSpinner" android:layout_width="wrap_content" android:layout_height="40dp" android:layout_marginStart="5dp" android:background="@drawable/bg_ghost_btn"/>
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:text="Compress" android:textColor="@color/textSecondary" android:textSize="12sp"/>
+                    <Spinner android:id="@+id/presetSpinner" android:layout_width="wrap_content" android:layout_height="40dp" android:layout_marginStart="5dp" android:background="@drawable/bg_ghost_btn"/>
+                </LinearLayout>
+                <LinearLayout android:id="@+id/batchBar" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:paddingStart="18dp" android:paddingEnd="18dp" android:orientation="horizontal" android:gravity="center_vertical" android:visibility="gone">
+                    <TextView android:id="@+id/batchCount" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0 selected" android:textColor="@color/textPrimary" android:textStyle="bold"/>
+                    <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
+                    <Button android:id="@+id/batchCompressBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Compress" android:textAllCaps="false" android:textColor="#FFFFFF" android:background="@drawable/bg_primary_btn"/>
+                    <Button android:id="@+id/batchWatchlistBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp" android:text="♡" android:textAllCaps="false" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
+                    <Button android:id="@+id/batchDeleteBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp" android:text="Trash" android:textAllCaps="false" android:textColor="#FF6B81" android:background="@drawable/bg_ghost_btn"/>
+                    <Button android:id="@+id/batchCancelBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp" android:text="✕" android:textAllCaps="false" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
+                </LinearLayout>
+                <androidx.recyclerview.widget.RecyclerView android:id="@+id/libraryRv" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:clipToPadding="false"/>
+                <TextView android:id="@+id/emptyText" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:padding="28dp" android:text="Your library is waiting for its first title.\nAdd a movie to get started." android:textColor="@color/textSecondary" android:textSize="14sp"/>
             </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
+
+        <LinearLayout android:id="@+id/bottomNav" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:background="@drawable/bg_bottomnav" android:paddingTop="7dp" android:paddingBottom="7dp" android:elevation="12dp">
+            <Button android:id="@+id/navHomeBtn" android:layout_width="0dp" android:layout_height="52dp" android:layout_weight="1" android:text="⌂\nHome" android:textAllCaps="false" android:textSize="11sp" android:textColor="@color/accent" android:background="@drawable/bg_ghost_btn"/>
+            <Button android:id="@+id/navLibraryBtn" android:layout_width="0dp" android:layout_height="52dp" android:layout_weight="1" android:text="▤\nLibrary" android:textAllCaps="false" android:textSize="11sp" android:textColor="@color/textSecondary" android:background="@drawable/bg_ghost_btn"/>
+            <Button android:id="@+id/navSearchBtn" android:layout_width="0dp" android:layout_height="52dp" android:layout_weight="1" android:text="⌕\nSearch" android:textAllCaps="false" android:textSize="11sp" android:textColor="@color/textSecondary" android:background="@drawable/bg_ghost_btn"/>
+            <Button android:id="@+id/navMoreBtn" android:layout_width="0dp" android:layout_height="52dp" android:layout_weight="1" android:text="•••\nMore" android:textAllCaps="false" android:textSize="11sp" android:textColor="@color/textSecondary" android:background="@drawable/bg_ghost_btn"/>
         </LinearLayout>
-    </FrameLayout>
-
-
-    <!-- Quick access -->
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:orientation="horizontal">
-        <Button android:id="@+id/qaMoviesBtn" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="🎬&#10;Movies" android:textAllCaps="false" android:textSize="12sp" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
-        <Button android:id="@+id/qaTvBtn" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_weight="1" android:text="📺&#10;TV Shows" android:textAllCaps="false" android:textSize="12sp" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
-        <Button android:id="@+id/qaWatchlistBtn" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_weight="1" android:text="☆&#10;Watchlist" android:textAllCaps="false" android:textSize="12sp" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
-        <Button android:id="@+id/qaFoldersBtn" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_weight="1" android:text="📁&#10;Folders" android:textAllCaps="false" android:textSize="12sp" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
-        <Button android:id="@+id/qaStatsBtn" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_weight="1" android:text="📊&#10;Stats" android:textAllCaps="false" android:textSize="12sp" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
-    </LinearLayout>
-
-    <!-- Genre chips -->
-    <androidx.recyclerview.widget.RecyclerView android:id="@+id/chipsRv" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp"/>
-
-    <!-- Folders -->
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:orientation="horizontal" android:gravity="center_vertical">
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Folders" android:textSize="19sp" android:textStyle="bold" android:textColor="@color/textPrimary"/>
-        <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
-        <Button android:id="@+id/newFolderBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="+ New folder" android:textAllCaps="false" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
-    </LinearLayout>
-    <androidx.recyclerview.widget.RecyclerView android:id="@+id/foldersRv" android:layout_width="match_parent" android:layout_height="116dp" android:layout_marginTop="8dp" android:clipToPadding="false"/>
-
-    <TextView android:id="@+id/continueLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:text="Continue Watching" android:textSize="19sp" android:textStyle="bold" android:textColor="@color/textPrimary"/>
-    <androidx.recyclerview.widget.RecyclerView android:id="@+id/continueRv" android:layout_width="match_parent" android:layout_height="165dp" android:layout_marginTop="6dp" android:clipToPadding="false"/>
-
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:orientation="horizontal" android:gravity="center_vertical">
-        <TextView android:id="@+id/recentLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Recently Added" android:textSize="19sp" android:textStyle="bold" android:textColor="@color/textPrimary"/>
-        <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
-        <Button android:id="@+id/recentSeeAllBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="See All →" android:textAllCaps="false" android:textSize="13sp" android:textColor="@color/accent2" android:background="@drawable/bg_ghost_btn"/>
-    </LinearLayout>
-    <androidx.recyclerview.widget.RecyclerView android:id="@+id/recentRv" android:layout_width="match_parent" android:layout_height="165dp" android:layout_marginTop="6dp" android:clipToPadding="false"/>
-
-    <!-- Library header row 1 -->
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:orientation="horizontal" android:gravity="center_vertical">
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/libraryHeaderText" android:text="Your Library" android:textSize="19sp" android:textStyle="bold" android:textColor="@color/textPrimary"/>
-        <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
-        <Button android:id="@+id/selectBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Select" android:textAllCaps="false" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
-    </LinearLayout>
-
-    <TextView android:id="@+id/libraryCountText" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="Your collection, all in one place" android:textSize="12sp" android:textColor="@color/textSecondary"/>
-
-    <!-- Library header row 2: sort + compression -->
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal" android:gravity="center_vertical">
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Sort" android:textColor="@color/textSecondary" android:textSize="13sp"/>
-        <Spinner android:id="@+id/sortSpinner" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:background="@drawable/bg_ghost_btn"/>
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="14dp" android:text="Compression" android:textColor="@color/textSecondary" android:textSize="13sp"/>
-        <Spinner android:id="@+id/presetSpinner" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:background="@drawable/bg_ghost_btn"/>
-    </LinearLayout>
-
-    <LinearLayout android:id="@+id/batchBar" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal" android:gravity="center_vertical" android:visibility="gone">
-        <TextView android:id="@+id/batchCount" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0 selected" android:textColor="@color/textPrimary" android:textStyle="bold"/>
-        <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
-        <Button android:id="@+id/batchCompressBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Compress" android:textAllCaps="false" android:textColor="#FFFFFF" android:background="@drawable/bg_primary_btn"/>
-        <Button android:id="@+id/batchWatchlistBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="☆ Watchlist" android:textAllCaps="false" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
-        <Button android:id="@+id/batchDeleteBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="Trash" android:textAllCaps="false" android:textColor="#FF6B81" android:background="@drawable/bg_ghost_btn"/>
-        <Button android:id="@+id/batchCancelBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="✕" android:textAllCaps="false" android:textColor="@color/textPrimary" android:background="@drawable/bg_ghost_btn"/>
-    </LinearLayout>
-
-    <androidx.recyclerview.widget.RecyclerView android:id="@+id/libraryRv" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:clipToPadding="false"/>
-    <TextView android:id="@+id/emptyText" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:padding="20dp" android:text="No movies yet.\nTap + Import to move a movie into MovieHub." android:textColor="@color/textSecondary" android:textSize="15sp"/>
-</LinearLayout>
-    </androidx.core.widget.NestedScrollView>
-
-    <!-- Phone bottom navigation (hidden on tablets) -->
-    <LinearLayout android:id="@+id/bottomNav" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:background="@drawable/bg_bottomnav" android:paddingTop="6dp" android:paddingBottom="6dp">
-        <Button android:id="@+id/navHomeBtn" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="🏠&#10;Home" android:textAllCaps="false" android:textSize="12sp" android:textColor="@color/accent" android:background="@drawable/bg_ghost_btn"/>
-        <Button android:id="@+id/navLibraryBtn" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:layout_weight="1" android:text="🎞&#10;Library" android:textAllCaps="false" android:textSize="12sp" android:textColor="@color/textSecondary" android:background="@drawable/bg_ghost_btn"/>
-        <Button android:id="@+id/navSearchBtn" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:layout_weight="1" android:text="🔍&#10;Search" android:textAllCaps="false" android:textSize="12sp" android:textColor="@color/textSecondary" android:background="@drawable/bg_ghost_btn"/>
-        <Button android:id="@+id/navMoreBtn" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:layout_weight="1" android:text="⋯&#10;More" android:textAllCaps="false" android:textSize="12sp" android:textColor="@color/textSecondary" android:background="@drawable/bg_ghost_btn"/>
-    </LinearLayout>
     </LinearLayout>
 </LinearLayout>
